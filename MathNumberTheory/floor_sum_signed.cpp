@@ -1,20 +1,35 @@
 inline __int128 floor_sum_signed(ll n,ll m,ll a,ll b){
     if(n<0||n>(1LL<<32)||m<=0)std::abort();
-    __int128 count=n,mod=m,slope=a,offset=b,result=0;
-    __int128 remainder_slope=(slope%mod+mod)%mod;
-    __int128 remainder_offset=(offset%mod+mod)%mod;
-    result+=(slope-remainder_slope)/mod*(count*(count-1)/2);
-    result+=(offset-remainder_offset)/mod*count;
-    slope=remainder_slope;
-    offset=remainder_offset;
+    if(n==0)return 0;
+    uint64_t count=n,mod=m;
+    __int128 result=0;
+    auto normalize=[&](ll value,uint64_t multiplicity)->uint64_t{
+        if(0<=value&&value<m)return value;
+        ll quotient=value/m,remainder=value%m;
+        if(remainder<0){--quotient;remainder+=m;}
+        result+=__int128(quotient)*multiplicity;
+        return remainder;
+    };
+    uint64_t slope=normalize(a,count*(count-1)/2),offset=normalize(b,count);
     while(true){
-        result+=slope/mod*(count*(count-1)/2)+offset/mod*count;
-        slope%=mod;
-        offset%=mod;
-        __int128 y=slope*count+offset;
-        if(y<mod)return result;
-        count=y/mod;
-        offset=y%mod;
+        if(slope>=mod){
+            result+=__int128(slope/mod)*(count*(count-1)/2);
+            slope%=mod;
+        }
+        if(offset>=mod){
+            result+=__int128(offset/mod)*count;
+            offset%=mod;
+        }
+        unsigned __int128 top=static_cast<unsigned __int128>(slope)*count+offset;
+        if(top<mod)return result;
+        if(top>>64){
+            count=top/mod;
+            offset=top%mod;
+        }else{
+            uint64_t y=top;
+            count=y/mod;
+            offset=y%mod;
+        }
         swap(slope,mod);
     }
 }

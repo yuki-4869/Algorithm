@@ -1,42 +1,76 @@
+namespace tree_distance_frequency_detail {
+    template<class Mint>
+    vector<Mint> square(const vector<int>& histogram){
+        size_t length=2*histogram.size()-1;
+        unsigned size=std::bit_ceil(unsigned(length));
+        vector<Mint> values(size);
+        for(size_t i=0;i<histogram.size();++i)values[i]=Mint::raw(histogram[i]);
+        atcoder::internal::butterfly(values);
+        for(auto& x:values)x*=x;
+        atcoder::internal::butterfly_inv(values);
+        Mint inverse=Mint(size).inv();
+        values.resize(length);
+        for(auto& x:values)x*=inverse;
+        return values;
+    }
+}
+
 std::vector<long long> tree_distance_frequency(const graph& g) {
     if (g.size() > (1u<<23)) std::abort();
-    const int n = static_cast<int>(g.size());
+    const int n=static_cast<int>(g.size());
     const CentroidDecomposition decomposition(g);
-    std::vector<std::vector<long long>> whole(n), branch(n);
-    auto increment = [](std::vector<long long>& histogram, int d) {
-        if (static_cast<int>(histogram.size()) <= d) histogram.resize(d+1);
+    std::vector<std::vector<int>> whole(n),branch(n);
+    auto increment=[](std::vector<int>& histogram,int d){
+        if(int(histogram.size())<=d)histogram.resize(d+1);
         ++histogram[d];
     };
-    for (int v = 0; v < n; ++v) {
-        const auto& ancestors = decomposition.ancestors(v);
-        for (std::size_t i = 0; i < ancestors.size(); ++i) {
-            const auto [center,distance] = ancestors[i];
-            increment(whole[center],static_cast<int>(distance));
-            if (i+1 < ancestors.size()) {
-                increment(branch[ancestors[i+1].first],static_cast<int>(distance));
-            }
+    for(int v=0;v<n;++v){
+        const auto& ancestors=decomposition.ancestors(v);
+        for(size_t i=0;i<ancestors.size();++i){
+            const auto [center,distance]=ancestors[i];
+            increment(whole[center],int(distance));
+            if(i+1<ancestors.size())increment(branch[ancestors[i+1].first],int(distance));
         }
     }
-    std::vector<long long> result(n);
-    auto accumulate_square = [&](const std::vector<long long>& histogram, int sign) {
-        const int size = static_cast<int>(histogram.size());
-        if (size <= 48) {
-            for (int i = 0; i < size; ++i) if (histogram[i] != 0) {
-                for (int j = std::max(i,1); j < size && i+j < n; ++j) {
-                    result[i+j] += sign*histogram[i]*histogram[j]*(i == j ? 1 : 2);
+    vector<long long> result(n);
+    auto accumulate_square=[&](const vector<int>& histogram,int sign){
+        int size=histogram.size();
+        if(size<=48){
+            for(int i=0;i<size;++i)if(histogram[i]!=0){
+                for(int j=max(i,1);j<size&&i+j<n;++j){
+                    result[i+j]+=1LL*sign*histogram[i]*histogram[j]*(i==j?1:2);
                 }
             }
-        } else {
-            auto convolution = atcoder::convolution_ll(histogram,histogram);
-            const int limit = std::min(n,static_cast<int>(convolution.size()));
-            for (int i = 1; i < limit; ++i) result[i] += sign*convolution[i];
+            return;
+        }
+
+        using P=atcoder::static_modint<754974721>;
+        using Q=atcoder::static_modint<469762049>;
+        using tree_distance_frequency_detail::square;
+        int population=0,peak=0;
+        for(int amount:histogram){
+            population+=amount;
+            peak=max(peak,amount);
+        }
+        auto first=square<P>(histogram);
+        int limit=min(n,int(first.size()));
+        if(1LL*population*peak<P::mod()){
+            for(int i=1;i<limit;++i)result[i]+=1LL*sign*first[i].val();
+            return;
+        }
+        auto second=square<Q>(histogram);
+        Q inverse=Q(P::mod()).inv();
+        for(int i=1;i<limit;++i){
+            int residue=first[i].val();
+            long long exact=residue+1LL*P::mod()*((second[i]-Q(residue))*inverse).val();
+            result[i]+=sign*exact;
         }
     };
-    for (int v = 0; v < n; ++v) {
+    for(int v=0;v<n;++v){
         accumulate_square(whole[v],1);
         accumulate_square(branch[v],-1);
     }
-    for (auto& count : result) count /= 2;
+    for(auto& count:result)count/=2;
     return result;
 }
 
@@ -54,4 +88,8 @@ tree_distance_frequency(g); // vector<long long>: 距離別の頂点対数
 graph g={{1},{0,2},{1,3},{2}};
 auto count=tree_distance_frequency(g);
 if(count!=std::vector<long long>{0,3,2,1})std::abort();
+graph path(101);
+for(int v=1;v<101;++v){path[v-1].push_back(v);path[v].push_back(v-1);}
+auto path_count=tree_distance_frequency(path);
+if(path_count[65]!=36||path_count[100]!=1)std::abort();
 */

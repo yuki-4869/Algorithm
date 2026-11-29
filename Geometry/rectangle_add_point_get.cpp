@@ -2,6 +2,7 @@ template<class T>
 class RectangleAddPointGet {
     vector<pll> points;
     vector<ll> xs;
+    vector<int> x_index;
     vector<vector<ll>> ys;
     vector<atcoder::fenwick_tree<T>> tree;
 
@@ -20,16 +21,39 @@ public:
         if(points.size()>size_t(INT_MAX))std::abort();
         sort(points.begin(),points.end());
         points.erase(unique(points.begin(),points.end()),points.end());
-        for(auto [x,y]:points)if(xs.empty()||xs.back()!=x)xs.push_back(x);
-        ys.resize(xs.size()+1);
+        x_index.reserve(points.size());
         for(auto [x,y]:points){
-            size_t i=lower_bound(xs.begin(),xs.end(),x)-xs.begin()+1;
-            for(;i>0;i-=i&-i)ys[i].push_back(y);
+            if(xs.empty()||xs.back()!=x)xs.push_back(x);
+            x_index.push_back(xs.size());
+        }
+        vector<int> order(points.size()),buffer(points.size());
+        iota(order.begin(),order.end(),0);
+        constexpr uint64_t sign_bit=uint64_t(1)<<63;
+        vector<uint64_t> y_keys;
+        y_keys.reserve(points.size());
+        for(const auto& point:points)y_keys.push_back(uint64_t(point.second)^sign_bit);
+        uint64_t differing=0;
+        for(uint64_t key:y_keys)differing|=key^y_keys.front();
+        for(int shift=0;differing!=0;shift+=8,differing>>=8){
+            if((differing&255)==0)continue;
+            array<int,256> count{};
+            auto digit=[&](int i){return (y_keys[i]>>shift)&255;};
+            for(int i:order)++count[digit(i)];
+            int prefix=0;
+            for(int& c:count){int end=prefix+c;c=prefix;prefix=end;}
+            for(int i:order)buffer[count[digit(i)]++]=i;
+            order.swap(buffer);
+        }
+        ys.resize(xs.size()+1);
+        for(int id:order){
+            ll y=points[id].second;
+            for(int i=x_index[id];i>0;i-=i&-i){
+                auto& coordinates=ys[i];
+                if(coordinates.empty()||coordinates.back()!=y)coordinates.push_back(y);
+            }
         }
         tree.reserve(ys.size());
-        for(auto& coordinates:ys){
-            sort(coordinates.begin(),coordinates.end());
-            coordinates.erase(unique(coordinates.begin(),coordinates.end()),coordinates.end());
+        for(const auto& coordinates:ys){
             tree.emplace_back(coordinates.size());
         }
     }
@@ -43,9 +67,11 @@ public:
         update(r,bottom,top,T(0)-weight);
     }
     T get(ll x,ll y){
-        if(!binary_search(points.begin(),points.end(),pll{x,y}))std::abort();
+        pll point{x,y};
+        auto it=lower_bound(points.begin(),points.end(),point);
+        if(it==points.end()||*it!=point)std::abort();
         T result=T(0);
-        size_t i=lower_bound(xs.begin(),xs.end(),x)-xs.begin()+1;
+        int i=x_index[it-points.begin()];
         for(;i>0;i-=i&-i){
             auto& coordinates=ys[i];
             int length=upper_bound(coordinates.begin(),coordinates.end(),y)-coordinates.begin();
@@ -63,7 +89,7 @@ public:
 整数では重みの符号反転と計算途中の和が型に収まるようにする。codecfでは<atcoder/fenwicktree>が必要。
 
 使える関数一覧
-RectangleAddPointGet<T> data(points); // vector<pll>の照会点を登録 O(P log^2(P+2))
+RectangleAddPointGet<T> data(points); // vector<pll>の照会点を登録 O(P log(P+2))
 data.add(l,d,r,u,w);                 // void: 半開長方形に重みwを加算 O(log^2(P+2))
 data.get(x,y);                       // T: 登録した点の累積重み O(log^2(P+2))
 

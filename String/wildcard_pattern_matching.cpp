@@ -1,34 +1,84 @@
-std::vector<bool> wildcard_pattern_matching(std::string_view text, std::string_view pattern) {
-    if (pattern.size() > text.size()) return {};
-    if (pattern.empty()) return std::vector<bool>(text.size()+1,true);
-    using Value = atcoder::modint998244353;
-    constexpr std::size_t max_transform = 1u<<23;
-    if (text.size() > max_transform || pattern.size() > (Value::mod()-1)/625 ||
-        text.size()+pattern.size()-1 > max_transform) std::abort();
+std::vector<bool> wildcard_pattern_matching(std::string_view text,std::string_view pattern){
+    if(pattern.size()>text.size())return {};
+    if(pattern.empty())return vector<bool>(text.size()+1,true);
+    using Value=atcoder::modint998244353;
+    constexpr size_t max_transform=1u<<23;
+    if(text.size()>max_transform||pattern.size()>(Value::mod()-1)/625||
+       text.size()+pattern.size()-1>max_transform)std::abort();
 
-    auto encode = [](std::string_view s, bool reversed) {
-        std::array<std::vector<Value>,3> result;
-        for (auto& a : result) a.resize(s.size());
-        for (std::size_t i = 0; i < s.size(); ++i) {
-            const char c = s[i];
-            if (c == '*') continue;
-            if (c < 'a' || c > 'z') std::abort();
-            const auto j = reversed ? s.size()-1-i : i;
-            const int x = c-'a';
-            result[0][j] = 1;
-            result[1][j] = x;
-            result[2][j] = x*x;
+    auto has_wildcard=[](string_view s){
+        bool found=false;
+        for(char c:s){
+            if(c=='*')found=true;
+            else if(c<'a'||c>'z')std::abort();
+        }
+        return found;
+    };
+    bool wild_text=has_wildcard(text),wild_pattern=has_wildcard(pattern);
+    int n=text.size(),m=pattern.size(),starts=n-m+1;
+    if((wild_text&&text.find_first_not_of('*')==string_view::npos)||
+       (wild_pattern&&pattern.find_first_not_of('*')==string_view::npos))return vector<bool>(starts,true);
+    vector<bool> result(starts);
+    if(!wild_text&&!wild_pattern){
+        vector<int> border(m);
+        for(int i=1,j=0;i<m;++i){
+            while(j&&pattern[i]!=pattern[j])j=border[j-1];
+            if(pattern[i]==pattern[j])++j;
+            border[i]=j;
+        }
+        for(int i=0,j=0;i<n;++i){
+            while(j&&text[i]!=pattern[j])j=border[j-1];
+            if(text[i]==pattern[j])++j;
+            if(j==m){result[i-m+1]=true;j=border[j-1];}
         }
         return result;
+    }
+    if(m<=60){
+        for(int i=0;i<starts;++i){
+            int j=0;
+            while(j<m&&(text[i+j]==pattern[j]||text[i+j]=='*'||pattern[j]=='*'))++j;
+            result[i]=j==m;
+        }
+        return result;
+    }
+
+    unsigned length=std::bit_ceil(unsigned(n+m-1));
+    vector<Value> frequency(length),a(length),b(length);
+    auto sum_term=[&](const array<int,256>& x,const array<int,256>& y,Value scale){
+        fill(a.begin()+n,a.end(),Value(0));
+        fill(b.begin()+m,b.end(),Value(0));
+        for(int i=0;i<n;++i)a[i]=Value::raw(x[static_cast<unsigned char>(text[i])]);
+        for(int j=0;j<m;++j)b[m-1-j]=Value::raw(y[static_cast<unsigned char>(pattern[j])]);
+        atcoder::internal::butterfly(a);
+        atcoder::internal::butterfly(b);
+        for(unsigned i=0;i<length;++i)frequency[i]+=scale*a[i]*b[i];
     };
-    auto a = encode(text,false), b = encode(pattern,true);
-    auto aa = atcoder::convolution(std::move(a[2]),std::move(b[0]));
-    auto ab = atcoder::convolution(std::move(a[1]),std::move(b[1]));
-    auto bb = atcoder::convolution(std::move(a[0]),std::move(b[2]));
-    std::vector<bool> result(text.size()-pattern.size()+1);
-    for (std::size_t i = 0; i < result.size(); ++i) {
-        const auto at = i+pattern.size()-1;
-        result[i] = aa[at]-2*ab[at]+bb[at] == Value(0);
+    array<int,256> active{},linear{},square{};
+    for(int c='a';c<='z';++c){
+        active[c]=1;linear[c]=c-'a';square[c]=linear[c]*linear[c];
+    }
+    if(wild_pattern)sum_term(square,active,1);
+    sum_term(linear,linear,-2);
+    if(wild_text)sum_term(active,square,1);
+    atcoder::internal::butterfly_inv(frequency);
+    if(wild_text&&wild_pattern){
+        for(int i=0;i<starts;++i)result[i]=frequency[i+m-1]==Value(0);
+        return result;
+    }
+
+    Value normalizer=length;
+    if(!wild_text){
+        Value total=0;
+        for(unsigned char c:pattern)total+=Value::raw(square[c]);
+        for(int i=0;i<starts;++i)result[i]=frequency[i+m-1]+normalizer*total==Value(0);
+    }else{
+        Value total=0;
+        for(int i=0;i<m;++i)total+=Value::raw(square[static_cast<unsigned char>(text[i])]);
+        for(int i=0;i<starts;++i){
+            result[i]=frequency[i+m-1]+normalizer*total==Value(0);
+            if(i+1<starts)total+=Value::raw(square[static_cast<unsigned char>(text[i+m])])
+                                 -Value::raw(square[static_cast<unsigned char>(text[i])]);
+        }
     }
     return result;
 }
@@ -46,4 +96,7 @@ wildcard_pattern_matching(text,pattern); // vector<bool>: 開始位置ごとの�
 基本の関数
 auto match=wildcard_pattern_matching("a*ca","a*");
 if(match!=std::vector<bool>{true,true,false})std::abort();
+string text(90,'a'),pattern(65,'a');
+text[8]=pattern[5]='*';
+if(wildcard_pattern_matching(text,pattern)!=vector<bool>(26,true))std::abort();
 */
