@@ -27,7 +27,7 @@ struct LinearSieve{
             }
         };
         if(n<=INT_MAX)sieve_odd.template operator()<ll>();
-        else sieve_odd.template operator()<LL>();
+        else sieve_odd.template operator()<__int128>();
         for(ll half=1;half<=n/2;++half){
             const ll i=half*2;
             spf[i]=2;

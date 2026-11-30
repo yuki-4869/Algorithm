@@ -61,7 +61,7 @@ struct WeightedSCCResult : SCCResult {
 
 namespace scc_condensation_detail {
 inline ll destination(ll v) { return v; }
-inline ll destination(const pll& edge) { return edge.first; }
+inline ll destination(const std::pair<ll,ll>& edge) { return edge.first; }
 
 template<class Adjacency>
 SCCResult decompose(const Adjacency& g){
