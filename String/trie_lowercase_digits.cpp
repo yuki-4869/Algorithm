@@ -61,6 +61,34 @@ struct TrieAZ09{
     bool empty()const{return size()==0;}
     void reserve(ll n){t.reserve(n);}
     void clear(){t.assign(1,Node());}
+
+    graph to_graph()const{return export_graph<graph,true,true>();}
+    Graph to_weighted_graph()const{return export_graph<Graph,true,true>();}
+    graph to_oneway_graph(bool parent_to_child)const{
+        if(parent_to_child)return export_graph<graph,true,false>();
+        return export_graph<graph,false,true>();
+    }
+    Graph to_oneway_weighted_graph(bool parent_to_child)const{
+        if(parent_to_child)return export_graph<Graph,true,false>();
+        return export_graph<Graph,false,true>();
+    }
+
+private:
+    template<class G,bool down,bool up> G export_graph()const{
+        G g(t.size());
+        auto add_edge=[&](ll from,ll to){
+            if constexpr(is_same_v<G,Graph>)g[from].emplace_back(to,1);
+            else g[from].push_back(to);
+        };
+        for(ll v=0;v<node_count();v++){
+            for(ll u:t[v].nx){
+                if(u<0)continue;
+                if constexpr(down)add_edge(v,u);
+                if constexpr(up)add_edge(u,v);
+            }
+        }
+        return g;
+    }
 };
 
 /*
@@ -71,6 +99,8 @@ depthは1始まり。根にはコールバックを呼ばない。f(node,depth)�
 Nodeのcntはprefix個数、endは終端個数、valは利用者が自由に使うlong long。
 ノード番号は0-indexed。vector拡張でNodeへの参照が無効になる場合がある。
 goはノードを作るが文字列の登録数を増やさない。削除後もノード領域は残る。
+グラフ変換は根0からの親子関係を使い、ノード番号をそのまま頂点番号にする。
+goで作ったノードや削除後に残るノードも含む。Graphの辺は{行き先,1}。
 
 使える関数一覧
 TrieAZ09 T;                // 空で構築
@@ -93,6 +123,10 @@ T.node_count();           // ll: 確保済みノード数 O(1)
 T.empty();                // bool: 登録数0か O(1)
 T.reserve(n);             // void: ノード容量を確保 O(現在ノード数)
 T.clear();                // void: 全登録を削除 O(ノード数)
+T.to_graph();                     // graph: 各親子に両方向の辺 O(SIG*ノード数)
+T.to_weighted_graph();            // Graph: 各親子に両方向の辺、重み1 O(SIG*ノード数)
+T.to_oneway_graph(down);           // graph: trueで親→子、falseで子→親 O(SIG*ノード数)
+T.to_oneway_weighted_graph(down);  // Graph: 同じ向き、重み1 O(SIG*ノード数)
 
 基本の関数
 TrieAZ09 trie;
@@ -100,4 +134,9 @@ trie.insert("a12");
 auto count = trie.count("a12");          // 1
 auto prefixes = trie.prefix_count("a");
 trie.erase("a12");
+graph g = trie.to_graph();
+Graph G = trie.to_weighted_graph();
+graph down = trie.to_oneway_graph(true);
+Graph up = trie.to_oneway_weighted_graph(false);
+if (g.size() != G.size() || down[0].size() != 1 || !up[0].empty()) std::abort();
 */

@@ -26,6 +26,22 @@ struct HLD {
           out(n, -1),
           rev(n, -1) {}
 
+    template<class Edge>
+        requires (std::same_as<Edge, long long> || std::same_as<Edge, pair<long long, long long>>)
+    explicit HLD(const vector<vector<Edge>>& g, int root = 0) : HLD(checked_vertex_count(g.size())) {
+        for (int v = 0; v < n; ++v) {
+            graph[v].reserve(g[v].size());
+            for (const Edge& edge : g[v]) {
+                long long to;
+                if constexpr (std::same_as<Edge, long long>) to = edge;
+                else to = edge.first;
+                if (to < 0 || to >= n) std::abort();
+                graph[v].push_back(static_cast<int>(to));
+            }
+        }
+        build(root);
+    }
+
     void add_edge(int a, int b) {
         do { if (!(0 <= a && a < n)) std::abort(); } while (false);
         do { if (!(0 <= b && b < n)) std::abort(); } while (false);
@@ -275,11 +291,19 @@ struct HLD {
 
         return left;
     }
+
+private:
+    static int checked_vertex_count(std::size_t count) {
+        if (!std::in_range<int>(count)) std::abort();
+        return static_cast<int>(count);
+    }
 };
 
 /*
 細かい注意点
-0-indexed、無向木。全辺をadd_edgeした後にbuild(root)を呼ぶ。
+0-indexed、連結な無向木。graph/Graphを渡すと構築時にHL分解する。各辺は双方の隣接リストに入れる。
+Graphの辺は{行き先,重み}。分解には行き先を使う。dist_edgesはパスの辺数。
+HLD(N)を使う場合は、全辺をadd_edgeした後にbuild(root)を呼ぶ。
 部分木・パスの各区間はEuler Tour上の半開区間[l,r)。
 辺の値は深い側の頂点位置に置く。path(...,true)/subtree(...,true)で辺区間を取得する。
 pathは列挙順を保証せず、和/min/max/xorなど可換演算向け。
@@ -287,7 +311,9 @@ path_orderedはa->b順で列挙し、reversed=trueの区間はr-1からlへ読�
 返すパス区間数はO(log N)。非可換演算では向きも反映する。
 
 使える関数一覧
+HLD hld;                            // 空で構築 O(1)
 HLD hld(N);                         // 初期化 O(N)
+HLD hld(g,root=0);                  // graph/Graphから構築・HL分解 O(N)
 hld.add_edge(a,b);                  // void: 無向辺を追加 O(1)
 hld.build(root=0);                  // void: HL分解 O(N)
 hld.lca(a,b);                       // int: LCA O(log N)
@@ -300,12 +326,14 @@ hld.path(a,b,edge=false);           // vector<pair<int,int>>: パス区間 O(log
 hld.path_ordered(a,b,edge=false);   // vector<tuple<int,int,bool>>: 向き付きパス O(log N)
 hld.in[v], hld.out[v], hld.rev[i];   // Euler Tourの位置と逆引き O(1)
 hld.parent[v], hld.depth[v], hld.size[v], hld.head[v]; // 根付き木・分解情報 O(1)
+hld.n, hld.graph[v], hld.heavy[v];  // 頂点数、隣接頂点列、heavy child（なければ-1）を参照 O(1)
 
 基本の関数
-HLD hld(3);
-hld.add_edge(0,1); hld.add_edge(1,2);
-hld.build(0);
-auto ancestor = hld.lca(0,2);                 // 0
+graph g = {{1},{0,2},{1}};
+Graph G = {{{1,5}},{{0,5},{2,8}},{{1,8}}};
+HLD hld(g,1), weighted_hld(G,1);
+auto ancestor = hld.lca(0,2);                 // 1
 auto intervals = hld.path(0,2);               // 頂点パスの区間列
 auto [l,r] = hld.subtree(1);                  // 部分木の区間
+if (ancestor != 1 || weighted_hld.dist_edges(0,2) != 2 || r-l != 3) std::abort();
 */
