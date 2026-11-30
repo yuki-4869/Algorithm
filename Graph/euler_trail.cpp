@@ -1,44 +1,67 @@
 vector<ll> EulerTrail(ll n,vector<pair<ll,ll>> e,bool directed=false){
-    ll m=e.size(),s=0;
-    vector<vector<pair<ll,ll>>> g(n);
-    vector<ll> in(n),out(n),used(m);
-
-    for(ll i=0;i<m;i++){
-        auto [a,b]=e[i];
-        g[a].push_back({b,i});out[a]++;in[b]++;
-        if(!directed)g[b].push_back({a,i}),out[b]++,in[a]++;
+    if(n<=0)std::abort();
+    const size_t m=e.size();
+    vector<size_t> offset(static_cast<size_t>(n)+1);
+    vector<ll> balance(directed?n:0);
+    for(auto [a,b]:e){
+        if(a<0||a>=n||b<0||b>=n)std::abort();
+        ++offset[a+1];
+        if(directed){++balance[a];--balance[b];}
+        else ++offset[b+1];
     }
-
+    ll first=-1,start=-1;
     if(directed){
         ll st=0,en=0;
-        for(ll v=0;v<n;v++){
-            if(out[v]-in[v]==1)s=v,st++;
-            else if(in[v]-out[v]==1)en++;
-            else if(in[v]!=out[v])return {};
+        for(ll v=0;v<n;++v){
+            if(first==-1&&offset[v+1]!=0)first=v;
+            if(balance[v]==1){start=v;++st;}
+            else if(balance[v]==-1)++en;
+            else if(balance[v]!=0)return {};
         }
         if(st!=en||st>1)return {};
-        if(!st)for(ll v=0;v<n;v++)if(out[v]){s=v;break;}
     }else{
-        vector<ll> odd;
-        for(ll v=0;v<n;v++)if(out[v]&1)odd.push_back(v);
-        if(odd.size()!=0&&odd.size()!=2)return {};
-        if(odd.size())s=odd[0];
-        else for(ll v=0;v<n;v++)if(out[v]){s=v;break;}
+        int odd=0;
+        for(ll v=0;v<n;++v){
+            if(first==-1&&offset[v+1]!=0)first=v;
+            if(offset[v+1]&1){
+                if(odd==0)start=v;
+                if(++odd>2)return {};
+            }
+        }
+        if(odd==1)return {};
     }
-
-    vector<ll> it(n),st={s},ans;
-    while(st.size()){
-        ll v=st.back();
-        while(it[v]<g[v].size()&&used[g[v][it[v]].second])it[v]++;
-        if(it[v]==g[v].size())ans.push_back(v),st.pop_back();
-        else{
-            auto [u,id]=g[v][it[v]++];
-            used[id]=1;st.push_back(u);
+    if(start==-1)start=max(0LL,first);
+    partial_sum(offset.begin(),offset.end(),offset.begin());
+    vector<size_t> adjacent(offset.back());
+    auto next=offset;
+    for(size_t i=0;i<m;++i){
+        auto [a,b]=e[i];
+        adjacent[next[a]++]=i;
+        if(!directed)adjacent[next[b]++]=i;
+    }
+    copy(offset.begin(),offset.end(),next.begin());
+    vector<unsigned char> used(directed?0:m);
+    vector<ll> stack,answer;
+    stack.reserve(m+1);
+    answer.reserve(m+1);
+    stack.push_back(start);
+    while(!stack.empty()){
+        const ll v=stack.back();
+        auto& i=next[v];
+        if(!directed)while(i<offset[v+1]&&used[adjacent[i]])++i;
+        if(i==offset[v+1]){
+            answer.push_back(v);
+            stack.pop_back();
+        }else{
+            const size_t edge=adjacent[i++];
+            if(!directed)used[edge]=1;
+            auto [a,b]=e[edge];
+            stack.push_back(a^b^v);
         }
     }
-    if(ans.size()!=m+1)return {};
-    reverse(ans.begin(),ans.end());
-    return ans;
+    if(answer.size()!=m+1)return {};
+    reverse(answer.begin(),answer.end());
+    return answer;
 }
 
 /*

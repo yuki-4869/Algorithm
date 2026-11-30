@@ -1,12 +1,13 @@
 inline vector<long long> prime_list(long long n){
-    vector<bool> is_prime(n+1,true);
-    vector<long long> ret;
-    if(n>=0) is_prime[0]=false;
-    if(n>=1) is_prime[1]=false;
-    for(long long p=2;p<=n;p++){
-        if(!is_prime[p]) continue;
+    if(n<2)return {};
+    vector<bool> composite(n/2+1);
+    vector<long long> ret{2};
+    const long long last=(n-1)/2;
+    for(long long i=1;i<=last;++i){
+        if(composite[i])continue;
+        const long long p=2*i+1;
         ret.push_back(p);
-        if(p<=n/p) for(long long x=p*p;x<=n;x+=p) is_prime[x]=false;
+        if(p<=n/p)for(long long j=p*p/2;j<=last;j+=p)composite[j]=true;
     }
     return ret;
 }
@@ -15,7 +16,8 @@ template<class T> void divisor_zeta(vector<T>& f){
     do { if (!(!f.empty())) std::abort(); } while (false);
     long long n=(long long)f.size()-1;
     for(long long p:prime_list(n)){
-        for(long long x=1;x<=n/p;x++) f[x*p]+=f[x];
+        const long long limit=n/p;
+        for(long long x=1;x<=limit;x++) f[x*p]+=f[x];
     }
 }
 
@@ -39,7 +41,8 @@ template<class T> void multiple_mobius(vector<T>& f){
     do { if (!(!f.empty())) std::abort(); } while (false);
     long long n=(long long)f.size()-1;
     for(long long p:prime_list(n)){
-        for(long long x=1;x<=n/p;x++) f[x]-=f[x*p];
+        const long long limit=n/p;
+        for(long long x=1;x<=limit;x++) f[x]-=f[x*p];
     }
 }
 
@@ -49,7 +52,7 @@ vector<T> f(N+1)の添字1..Nを使用。f[0]は変更しない。空vectorは�
 Tは+=と-=を持つ型。long longやmodintに対応。
 divisor_zetaはf[x]=Σ_{d|x}a[d]、multiple_zetaはf[x]=Σ_{x|m}a[m]。
 mobiusは対応するzetaの逆変換。約数側はLCM、倍数側はGCDの集計に使いやすい。
-素数列挙を含めて時間O(N log log N)、追加メモリO(N)。
+素数列挙では2以外の奇数だけをふるう。時間O(N log log N)、追加メモリO(N)。
 同名の変換関数を持つnumber_theory_bundleとは引数・返り値が異なる。
 
 使える関数一覧

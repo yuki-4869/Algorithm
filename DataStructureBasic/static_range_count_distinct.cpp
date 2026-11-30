@@ -3,28 +3,53 @@ std::vector<int> static_range_count_distinct(const std::vector<T>& values,
                                              const std::vector<std::pair<int,int>>& queries) {
     if (values.size() >= static_cast<std::size_t>(INT_MAX) ||
         queries.size() > static_cast<std::size_t>(INT_MAX)) std::abort();
-    const int n = static_cast<int>(values.size());
     const int q = static_cast<int>(queries.size());
-    auto keys = values;
-    std::sort(keys.begin(),keys.end());
-    keys.erase(std::unique(keys.begin(),keys.end()),keys.end());
-    std::vector<int> head(n+1,-1), next(q), last(keys.size(),-1), result(q);
+    int end = 0;
+    for (auto [l,r] : queries) {
+        if (l < 0 || r < l || static_cast<std::size_t>(r) > values.size()) std::abort();
+        if (l != r) end = std::max(end,r);
+    }
+    std::vector<int> result(q);
+    if (end == 0) return result;
+    std::vector<int> head(end+1,-1), next(q);
     for (int i = 0; i < q; ++i) {
         auto [l,r] = queries[i];
-        if (l < 0 || r < l || r > n) std::abort();
+        if (l == r) continue;
         next[i] = head[r];
         head[r] = i;
     }
-    atcoder::fenwick_tree<int> active(n);
-    for (int r = 0; r <= n; ++r) {
-        if (r > 0) {
-            const auto index = std::lower_bound(keys.begin(),keys.end(),values[r-1])-keys.begin();
-            if (last[index] != -1) active.add(last[index],-1);
+    auto sweep = [&](auto index_of, std::size_t key_count) {
+        std::vector<int> last(key_count,-1);
+        atcoder::fenwick_tree<int> obsolete(end);
+        int duplicates = 0;
+        for (int r = 1; r <= end; ++r) {
+            const auto index = index_of(values[r-1]);
+            if (last[index] != -1) {
+                obsolete.add(last[index],1);
+                ++duplicates;
+            }
             last[index] = r-1;
-            active.add(r-1,1);
+            for (int i = head[r]; i != -1; i = next[i]) {
+                const int l = queries[i].first;
+                result[i] = (r-l) - (duplicates-obsolete.sum(0,l));
+            }
         }
-        for (int i = head[r]; i != -1; i = next[i]) result[i] = active.sum(queries[i].first,r);
+    };
+    if constexpr (std::integral<T> && sizeof(T) <= sizeof(std::uint64_t)) {
+        const auto [min_it,max_it] = std::minmax_element(values.begin(),values.begin()+end);
+        const auto base = static_cast<std::uint64_t>(*min_it);
+        const auto span = static_cast<std::uint64_t>(*max_it)-base;
+        if (span < static_cast<std::uint64_t>(end)*2) {
+            sweep([base](T value) { return static_cast<std::uint64_t>(value)-base; }, span+1);
+            return result;
+        }
     }
+    std::vector<T> keys(values.begin(),values.begin()+end);
+    std::sort(keys.begin(),keys.end());
+    keys.erase(std::unique(keys.begin(),keys.end()),keys.end());
+    sweep([&](const T& value) {
+        return std::lower_bound(keys.begin(),keys.end(),value)-keys.begin();
+    }, keys.size());
     return result;
 }
 
@@ -32,6 +57,8 @@ std::vector<int> static_range_count_distinct(const std::vector<T>& values,
 細かい注意点
 各クエリは0始まりの半開区間[l,r)。空区間の答えは0。処理はオフライン。
 Tの大小比較と等値比較は整合していること。codecfではatcoder/fenwicktreeを追加。
+空区間を除く最大右端まで処理し、直前の同値出現位置だけをFenwick木で記録する。
+値の範囲が狭い整数列では値と最小値の差を添字に使う。Nは処理対象の最大右端。
 
 使える関数一覧
 static_range_count_distinct(values,queries); // vector<int>: クエリ順の種類数 O((N+Q)log(N+2)) 時間、O(N+Q) 領域

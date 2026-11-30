@@ -7,27 +7,31 @@ struct GF2Ans{
 
 template<size_t W>
 GF2Ans<W> GF2Gaussian(vector<bitset<W>> a){
+    static_assert(W>0);
     ll n=a.size(),m=W-1,r=0;
-    vector<ll> where(m,-1);
+    vector<ll> pivots;
+    pivots.reserve(min(n,m));
 
     for(ll col=0;col<m&&r<n;col++){
         ll p=r;
         while(p<n&&!a[p][col])p++;
         if(p==n)continue;
 
-        swap(a[p],a[r]);
-        for(ll i=0;i<n;i++)if(i!=r&&a[i][col])a[i]^=a[r];
-        where[col]=r++;
+        if(p!=r)swap(a[p],a[r]);
+        for(ll i=r+1;i<n;i++)if(a[i][col])a[i]^=a[r];
+        pivots.push_back(col);
+        ++r;
     }
 
-    for(ll i=0;i<n;i++){
-        bool zero=true;
-        for(ll j=0;j<m;j++)if(a[i][j])zero=false;
-        if(zero&&a[i][m])return {false,r,{}};
-    }
+    for(ll i=r;i<n;i++)if(a[i][m])return {false,r,{}};
 
     vector<ll> x(m);
-    for(ll j=0;j<m;j++)if(where[j]!=-1)x[j]=a[where[j]][m];
+    bitset<W> chosen;
+    for(ll i=r;i--;){
+        const ll col=pivots[i];
+        x[col]=a[i][m]^((a[i]&chosen).count()&1);
+        chosen[col]=x[col];
+    }
     return {true,r,x};
 }
 
@@ -36,6 +40,7 @@ GF2Ans<W> GF2Gaussian(vector<bitset<W>> a){
 GF(2)上の連立方程式。bitset<W>の下位W-1ビットが係数、最上位ビットが右辺。
 Wはコンパイル時定数でW>=1。変数数M=W-1。入力は値渡しで変更されない。
 解なしならok=false、自由変数は0。rankは右辺を除く係数行列のrank。
+前進消去後、後退代入では既に決まった変数との積和をbitsetで一括計算する。
 
 使える関数一覧
 GF2Gaussian(a);      // GF2Ans<W>: XOR連立方程式を解く

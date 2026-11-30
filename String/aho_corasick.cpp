@@ -62,8 +62,6 @@ struct AhoCorasick {
 
         built = true;
 
-        queue<int> que;
-
         bfs_order.clear();
         bfs_order.reserve(nodes.size());
         bfs_order.push_back(0);
@@ -83,34 +81,25 @@ struct AhoCorasick {
                 nodes[to].match_count =
                     nodes[to].terminal_count;
 
-                que.push(to);
+                bfs_order.push_back(to);
             }
         }
 
-        while (!que.empty()) {
-            int v = que.front();
-            que.pop();
-
-            bfs_order.push_back(v);
+        for (size_t i = 1; i < bfs_order.size(); ++i) {
+            const int v = bfs_order[i];
+            auto& node = nodes[v];
+            const auto& failure_next = nodes[node.fail].next;
 
             for (int c = 0; c < SIGMA; c++) {
-                int to = nodes[v].next[c];
+                const int to = node.next[c], fallback = failure_next[c];
 
                 if (to == -1) {
-                    nodes[v].next[c] =
-                        nodes[nodes[v].fail].next[c];
-
-                    continue;
+                    node.next[c] = fallback;
+                } else {
+                    nodes[to].fail = fallback;
+                    nodes[to].match_count = nodes[to].terminal_count + nodes[fallback].match_count;
+                    bfs_order.push_back(to);
                 }
-
-                nodes[to].fail =
-                    nodes[nodes[v].fail].next[c];
-
-                nodes[to].match_count =
-                    nodes[to].terminal_count +
-                    nodes[nodes[to].fail].match_count;
-
-                que.push(to);
             }
         }
     }
@@ -125,13 +114,13 @@ struct AhoCorasick {
     long long count_all(const string& s) const {
         do { if (!(built)) std::abort(); } while (false);
 
+        const Node* table = nodes.data();
         long long result = 0;
         int state = 0;
 
         for (char c : s) {
-            state = transition(state, c);
-
-            result += nodes[state].match_count;
+            state = table[state].next[char_id(c)];
+            result += table[state].match_count;
         }
 
         return result;
@@ -179,7 +168,13 @@ struct AhoCorasick {
     }
 
     bool contains(const string& s) const {
-        return count_all(s) > 0;
+        if (!built) std::abort();
+        int state = 0;
+        for (char c : s) {
+            state = nodes[state].next[char_id(c)];
+            if (nodes[state].match_count > 0) return true;
+        }
+        return false;
     }
 
     int size() const {
@@ -212,7 +207,7 @@ auto cnt = ac.count_each(text);                // 各パターンの出現回数
 
 cnt[id];                                       // add() で返された id のパターンの出現回数
 
-ac.contains(text);                             // 登録パターンが1つでも text に現れるなら true O(|text|)
+ac.contains(text);                             // 最初の一致でtrue。読んだ文字数をDとしてO(D+1)
 
 int state = 0;
 state = ac.transition(state,c);                // 文字 c を1文字読んだ後の状態 O(1)

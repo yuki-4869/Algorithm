@@ -7,16 +7,30 @@ void enumerate_triangles(int n, const std::vector<std::pair<int,int>>& edges, F&
         ++degree[u];
         ++degree[v];
     }
-    std::vector<std::vector<int>> out(n);
-    for (auto [u,v] : edges) {
+    auto orient = [&](int& u,int& v) {
         if (std::pair{degree[u],u} > std::pair{degree[v],v}) std::swap(u,v);
-        out[u].push_back(v);
+    };
+    std::vector<std::size_t> offset(static_cast<std::size_t>(n)+1);
+    for (auto [u,v] : edges) {
+        orient(u,v);
+        ++offset[u+1];
+    }
+    std::partial_sum(offset.begin(),offset.end(),offset.begin());
+    std::vector<int> out(edges.size());
+    {
+        auto cursor = offset;
+        for (auto [u,v] : edges) {
+            orient(u,v);
+            out[cursor[u]++] = v;
+        }
     }
     std::vector<int> mark(n,-1);
     for (int u = 0; u < n; ++u) {
-        for (int v : out[u]) mark[v] = u;
-        for (int v : out[u]) {
-            for (int w : out[v]) {
+        for (std::size_t i = offset[u]; i < offset[u+1]; ++i) mark[out[i]] = u;
+        for (std::size_t i = offset[u]; i < offset[u+1]; ++i) {
+            const int v = out[i];
+            for (std::size_t j = offset[v]; j < offset[v+1]; ++j) {
+                const int w = out[j];
                 if (mark[w] == u) visit(u,v,w);
             }
         }

@@ -59,50 +59,60 @@ struct WeightedSCCResult : SCCResult {
     }
 };
 
-SCCResult SCCDecomposition(const graph& g){
-    ll n = g.size();
+namespace scc_condensation_detail {
+inline ll destination(ll v) { return v; }
+inline ll destination(const pll& edge) { return edge.first; }
 
-    graph rg(n);
-
+template<class Adjacency>
+SCCResult decompose(const Adjacency& g){
+    const ll n = g.size();
+    vector<size_t> offset(g.size()+1);
     rep(v,n){
-        for(auto to : g[v]){
-            rg[to].pb(v);
+        for(const auto& edge:g[v])++offset[destination(edge)+1];
+    }
+    partial_sum(offset.begin(),offset.end(),offset.begin());
+    vl reverse_edges(offset.back());
+    {
+        auto cursor=offset;
+        rep(v,n){
+            for(const auto& edge:g[v])reverse_edges[cursor[destination(edge)]++]=v;
         }
     }
 
     vl order;
     order.reserve(n);
 
-    vb used(n,false);
+    vector<unsigned char> used(n);
+    vector<pair<ll,size_t>> dfs_stack;
 
     rep(s,n){
         if(used[s]) continue;
 
-        vector<pair<ll,ll>> st;
-        st.pb({s,0});
+        dfs_stack.emplace_back(s,0);
 
         used[s] = true;
 
-        while(!st.empty()){
-            auto &[v,i] = st.back();
+        while(!dfs_stack.empty()){
+            auto &[v,i] = dfs_stack.back();
 
-            if(i == (ll)g[v].size()){
+            if(i == g[v].size()){
                 order.pb(v);
-                st.pop_back();
+                dfs_stack.pop_back();
                 continue;
             }
 
-            ll to = g[v][i++];
+            const ll to = destination(g[v][i++]);
 
             if(!used[to]){
                 used[to] = true;
-                st.pb({to,0});
+                dfs_stack.emplace_back(to,0);
             }
         }
     }
 
     vl cmp(n,-1);
     vector<vl> groups;
+    vl stack;
 
     ll K = 0;
 
@@ -111,21 +121,21 @@ SCCResult SCCDecomposition(const graph& g){
 
         if(cmp[s] != -1) continue;
 
-        groups.pb({});
-
-        vl st = {s};
+        groups.emplace_back();
+        stack.push_back(s);
         cmp[s] = K;
 
-        while(!st.empty()){
-            ll v = st.back();
-            st.pop_back();
+        while(!stack.empty()){
+            ll v = stack.back();
+            stack.pop_back();
 
             groups[K].pb(v);
 
-            for(auto to : rg[v]){
+            for (size_t j=offset[v];j<offset[v+1];++j) {
+                const ll to=reverse_edges[j];
                 if(cmp[to] == -1){
                     cmp[to] = K;
-                    st.pb(to);
+                    stack.push_back(to);
                 }
             }
         }
@@ -139,13 +149,17 @@ SCCResult SCCDecomposition(const graph& g){
     vl outdeg(K,0);
 
     vl seen(K,-1);
+    vb cyclic(K,false);
 
     rep(c,K){
+        cyclic[c] = groups[c].size() >= 2;
         for(auto v : groups[c]){
-            for(auto to : g[v]){
-                ll d = cmp[to];
-
-                if(c == d) continue;
+            for(const auto& edge : g[v]){
+                const ll to = destination(edge), d = cmp[to];
+                if(c == d){
+                    if(v == to) cyclic[c] = true;
+                    continue;
+                }
                 if(seen[d] == c) continue;
 
                 seen[d] = c;
@@ -159,61 +173,32 @@ SCCResult SCCDecomposition(const graph& g){
         }
     }
 
-    vb cyclic(K,false);
+    return {K,move(cmp),move(groups),move(dag),move(rdag),move(indeg),move(outdeg),move(cyclic)};
+}
+}
 
-    rep(c,K){
-        if(groups[c].size() >= 2){
-            cyclic[c] = true;
-        }
-    }
-
-    rep(v,n){
-        for(auto to : g[v]){
-            if(v == to){
-                cyclic[cmp[v]] = true;
-            }
-        }
-    }
-
-    return {
-        K,
-        cmp,
-        groups,
-        dag,
-        rdag,
-        indeg,
-        outdeg,
-        cyclic
-    };
+SCCResult SCCDecomposition(const graph& g){
+    return scc_condensation_detail::decompose(g);
 }
 
 WeightedSCCResult SCCDecomposition(const Graph& g){
-    ll n = g.size();
-    graph unweighted(n);
-
-    rep(v,n){
-        unweighted[v].reserve(g[v].size());
-        for(auto [to,w] : g[v]){
-            unweighted[v].pb(to);
-        }
-    }
-
     WeightedSCCResult res;
-    static_cast<SCCResult&>(res) = SCCDecomposition(unweighted);
+    static_cast<SCCResult&>(res) = scc_condensation_detail::decompose(g);
     res.nonzero_cycle.assign(res.K,false);
 
-    vector<__int128> potential(n,0);
-    vb seen(n,false);
+    vector<__int128> potential(g.size());
+    vector<unsigned char> seen(g.size());
+    vl queue;
 
     rep(c,res.K){
+        if(!res.cyclic[c])continue;
         ll root = res.groups[c][0];
-        queue<ll> q;
-        q.push(root);
+        queue.clear();
+        queue.push_back(root);
         seen[root] = true;
 
-        while(!q.empty()){
-            ll v = q.front();
-            q.pop();
+        for(size_t i=0;i<queue.size();++i){
+            const ll v = queue[i];
 
             for(auto [to,w] : g[v]){
                 if(res.cmp[to] != c) continue;
@@ -222,7 +207,7 @@ WeightedSCCResult SCCDecomposition(const Graph& g){
                 if(!seen[to]){
                     seen[to] = true;
                     potential[to] = next;
-                    q.push(to);
+                    queue.push_back(to);
                 }
                 else if(potential[to] != next){
                     res.nonzero_cycle[c] = true;

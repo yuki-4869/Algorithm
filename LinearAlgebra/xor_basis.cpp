@@ -13,9 +13,8 @@ struct XorBasis {
     }
 
     bool insert(T x) {
-        for (int i = B - 1; i >= 0; i--) {
-            if (((x >> i) & T{1}) == 0) continue;
-
+        while (x != 0) {
+            const int i = highest_bit(x);
             if (basis[i] == 0) {
                 basis[i] = x;
                 basis_rank++;
@@ -30,9 +29,8 @@ struct XorBasis {
     }
 
     bool contains(T x) const {
-        for (int i = B - 1; i >= 0; i--) {
-            if (((x >> i) & T{1}) == 0) continue;
-
+        while (x != 0) {
+            const int i = highest_bit(x);
             if (basis[i] == 0) return false;
 
             x ^= basis[i];
@@ -45,7 +43,7 @@ struct XorBasis {
         for (int i = B - 1; i >= 0; i--) {
             if (basis[i] == 0) continue;
 
-            x = max(x, x ^ basis[i]);
+            x = max(x, static_cast<T>(x ^ basis[i]));
         }
 
         return x;
@@ -55,7 +53,7 @@ struct XorBasis {
         for (int i = B - 1; i >= 0; i--) {
             if (basis[i] == 0) continue;
 
-            x = min(x, x ^ basis[i]);
+            x = min(x, static_cast<T>(x ^ basis[i]));
         }
 
         return x;
@@ -93,6 +91,15 @@ struct XorBasis {
         basis.fill(0);
         basis_rank = 0;
     }
+
+private:
+    static int highest_bit(T x) {
+        if constexpr (B > 64) {
+            const auto high = static_cast<unsigned long long>(x >> 64);
+            if (high != 0) return 63 + std::bit_width(high);
+        }
+        return int(std::bit_width(static_cast<unsigned long long>(x))) - 1;
+    }
 };
 
 /*
@@ -101,6 +108,7 @@ struct XorBasis {
 0は常に作れる。同じ値を複数回insertしてもrankは増えない。
 異なるXOR値は2^rank個。unsigned long longなら基底は最大64本。
 log MAXはTのビット数に相当する。
+insertとcontainsは現在値の最上位の1へ直接進む。
 
 使える関数一覧
 XorBasis<unsigned long long> xb;               // 空の XOR Basis を作成

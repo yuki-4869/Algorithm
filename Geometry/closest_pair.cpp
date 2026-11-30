@@ -4,7 +4,12 @@ struct ClosestPairResult{
 };
 ClosestPairResult closest_pair(const vector<pll>&points){
     if(points.size()>static_cast<size_t>(INT_MAX))std::abort();
-    for(auto [x,y]:points)if(x<-1000000000000000000LL||x>1000000000000000000LL||y<-1000000000000000000LL||y>1000000000000000000LL)std::abort();
+    auto within=[](ll x,ll y,ll limit){return -limit<=x&&x<=limit&&-limit<=y&&y<=limit;};
+    bool narrow=true;
+    for(auto [x,y]:points){
+        if(!within(x,y,1000000000000000000LL))std::abort();
+        narrow &= within(x,y,1000000000LL);
+    }
     const ll n=static_cast<ll>(points.size());
     if(n<2)return {};
     struct Point{ll x,y,id;};
@@ -12,36 +17,50 @@ ClosestPairResult closest_pair(const vector<pll>&points){
     for(ll i=0;i<n;++i)p.push_back({points[i].first,points[i].second,i});
     sort(p.begin(),p.end(),[](const Point&a,const Point&b){return tie(a.x,a.y,a.id)<tie(b.x,b.y,b.id);});
     for(ll i=1;i<n;++i)if(p[i-1].x==p[i].x&&p[i-1].y==p[i].y)return {0,minmax(p[i-1].id,p[i].id)};
-    auto distance=[](const Point&a,const Point&b)->LL{const LL x=LL(a.x)-b.x,y=LL(a.y)-b.y;return x*x+y*y;};
-    ClosestPairResult result{distance(p[0],p[1]),minmax(p[0].id,p[1].id)};
-    auto update=[&](const Point&a,const Point&b){
-        const LL d=distance(a,b);
-        if(d<result.squared_distance){result.squared_distance=d;result.indices=minmax(a.id,b.id);}
-    };
     auto by_y=[](const Point&a,const Point&b){return tie(a.y,a.x,a.id)<tie(b.y,b.x,b.id);};
-    vector<Point> buffer(n),strip;strip.reserve(n);
-    auto solve=[&](auto&&self,ll l,ll r)->void{
-        if(r-l<=3){
-            for(ll i=l;i<r;++i)for(ll j=l;j<i;++j)update(p[i],p[j]);
-            sort(p.begin()+l,p.begin()+r,by_y);return;
-        }
-        const ll mid=(l+r)/2,middle_x=p[mid].x;
-        self(self,l,mid);self(self,mid,r);
-        merge(p.begin()+l,p.begin()+mid,p.begin()+mid,p.begin()+r,buffer.begin()+l,by_y);
-        copy(buffer.begin()+l,buffer.begin()+r,p.begin()+l);
-        strip.clear();
-        for(ll i=l;i<r;++i){
-            const LL x=LL(p[i].x)-middle_x;
-            if(x*x>=result.squared_distance)continue;
-            for(ll j=static_cast<ll>(strip.size())-1;j>=0;--j){
-                const LL y=LL(p[i].y)-strip[j].y;
-                if(y*y>=result.squared_distance)break;
-                update(p[i],strip[j]);
+    auto run=[&]<class Distance>()->ClosestPairResult{
+        auto distance=[](const Point&a,const Point&b){
+            const Distance x=Distance(a.x)-b.x,y=Distance(a.y)-b.y;
+            return x*x+y*y;
+        };
+        Distance best=distance(p[0],p[1]);
+        pll indices=minmax(p[0].id,p[1].id);
+        auto update=[&](const Point&a,const Point&b){
+            const Distance d=distance(a,b);
+            if(d<best){best=d;indices=minmax(a.id,b.id);}
+        };
+        auto buffer=p;
+        auto solve=[&](auto&& self,Point* input,Point* output,ll l,ll r)->void{
+            if(r-l<=3){
+                for(ll i=l;i<r;++i)for(ll j=l;j<i;++j)update(input[i],input[j]);
+                copy(input+l,input+r,output+l);
+                sort(output+l,output+r,by_y);
+                return;
             }
-            strip.push_back(p[i]);
-        }
+            const ll mid=(l+r)/2,middle_x=input[mid].x;
+            const Distance gap=Distance(middle_x)-input[mid-1].x;
+            self(self,output,input,l,mid);
+            self(self,output,input,mid,r);
+            merge(input+l,input+mid,input+mid,input+r,output+l,by_y);
+            if(gap*gap>=best)return;
+            ll end=l;
+            for(ll i=l;i<r;++i){
+                const auto& point=output[i];
+                const Distance x=Distance(point.x)-middle_x;
+                if(x*x>=best)continue;
+                for(ll j=end;j>l;--j){
+                    const Distance y=Distance(point.y)-input[j-1].y;
+                    if(y*y>=best)break;
+                    update(point,input[j-1]);
+                }
+                input[end++]=point;
+            }
+        };
+        solve(solve,p.data(),buffer.data(),0,n);
+        return {best,indices};
     };
-    solve(solve,0,n);return result;
+    if(narrow)return run.template operator()<ll>();
+    return run.template operator()<LL>();
 }
 
 /*

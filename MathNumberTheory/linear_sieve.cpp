@@ -4,14 +4,35 @@ struct LinearSieve{
 
     LinearSieve(ll n):n(n),spf(n+1),phi(n+1),mu(n+1){
         if(n>=1)phi[1]=mu[1]=1;
-        for(ll i=2;i<=n;i++){
-            if(!spf[i])spf[i]=i,prime.push_back(i),phi[i]=i-1,mu[i]=-1;
-            for(ll p:prime){
-                if(p>spf[i]||i*p>n)break;
-                spf[i*p]=p;
-                if(i%p==0)phi[i*p]=phi[i]*p,mu[i*p]=0;
-                else phi[i*p]=phi[i]*(p-1),mu[i*p]=-mu[i];
+        if(n>=2)prime.push_back(2);
+        auto sieve_odd=[&]<class Product>(){
+            const ll last=n/3;
+            for(ll i=3;i<=n;i+=2){
+                if(!spf[i])spf[i]=i,prime.push_back(i),phi[i]=i-1,mu[i]=-1;
+                if(i>last)continue;
+                const ll smallest=spf[i];
+                for(size_t j=1;j<prime.size();++j){
+                    const ll p=prime[j];
+                    const Product product=Product(i)*p;
+                    if(product>n)break;
+                    const ll x=static_cast<ll>(product);
+                    spf[x]=p;
+                    if(p==smallest){
+                        phi[x]=phi[i]*p;
+                        break;
+                    }
+                    phi[x]=phi[i]*(p-1);
+                    mu[x]=-mu[i];
+                }
             }
+        };
+        if(n<=INT_MAX)sieve_odd.template operator()<ll>();
+        else sieve_odd.template operator()<LL>();
+        for(ll half=1;half<=n/2;++half){
+            const ll i=half*2;
+            spf[i]=2;
+            if(half&1)phi[i]=phi[half],mu[i]=-mu[half];
+            else phi[i]=2*phi[half];
         }
     }
 
@@ -34,7 +55,7 @@ struct LinearSieve{
         }
         while(x>1){
             ll p=spf[x],c=0;
-            while(x%p==0)x/=p,c++;
+            do{x/=p;++c;}while(spf[x]==p);
             res.push_back({p,c});
         }
         return res;
@@ -55,7 +76,8 @@ struct LinearSieve{
 
 /*
 細かい注意点
-N>=1としてNまでO(N)で前計算。isPrimeとspf/phi/muの範囲はNまで。
+N>=1としてNまでO(N)で前計算。奇数を線形にふるい、偶数は半分の値から計算する。
+isPrimeとspf/phi/muの範囲はNまで。
 factorizeは1<=x<=LLONG_MAXに対応。x<=Nなら従来の最小素因数表を使う。
 x>NならN以下の素数で試し割りし、同じ素数で割り切った後の残りがN以下なら表へ切り替える。
 試し割りはp>残り/pでも打ち切り、最後の残りr>1は{r,1}として返す。

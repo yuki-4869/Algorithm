@@ -7,6 +7,7 @@ struct PollardRho {
     }
 
     static u64 mod_pow(u64 a, u64 n, u64 mod) {
+        if (mod == 1) return 0;
         u64 ret = 1;
 
         while (n) {
@@ -81,41 +82,45 @@ struct PollardRho {
         if (n % 2 == 0) return 2;
         if (n % 3 == 0) return 3;
 
-        static mt19937_64 rng(
+        static thread_local mt19937_64 rng(
             chrono::steady_clock::now()
                 .time_since_epoch()
                 .count()
         );
 
+        constexpr u64 batch = 128, max_block = u64{1} << 20;
         while (true) {
-            u64 c =
-                uniform_int_distribution<u64>(1, n - 1)(rng);
-
-            u64 x =
-                uniform_int_distribution<u64>(0, n - 1)(rng);
-
-            u64 y = x;
-            u64 d = 1;
-
-            auto f = [&](u64 x) -> u64 {
-                return (
-                    mod_mul(x, x, n) + c
-                ) % n;
+            const u64 c = uniform_int_distribution<u64>(1, n - 1)(rng);
+            const u64 threshold = n - c;
+            u64 y = uniform_int_distribution<u64>(0, n - 1)(rng);
+            u64 x = 0, checkpoint = 0, divisor = 1;
+            auto step = [&](u64 value) {
+                const u64 square = mod_mul(value, value, n);
+                return square >= threshold ? square - threshold : square + c;
             };
-
-            while (d == 1) {
-                x = f(x);
-                y = f(f(y));
-
-                u64 diff =
-                    x > y ? x - y : y - x;
-
-                d = gcd(diff, n);
+            auto distance = [&x](u64 value) {
+                return x >= value ? x - value : value - x;
+            };
+            for (u64 block = 1; divisor == 1 && block <= max_block; block *= 2) {
+                x = y;
+                for (u64 i = 0; i < block; ++i) y = step(y);
+                for (u64 k = 0; k < block && divisor == 1; k += batch) {
+                    checkpoint = y;
+                    u64 product = 1;
+                    for (u64 i = 0; i < min(batch, block - k); ++i) {
+                        y = step(y);
+                        product = mod_mul(product, distance(y), n);
+                    }
+                    divisor = std::gcd(product, n);
+                }
             }
-
-            if (d != n) {
-                return d;
+            if (divisor == n) {
+                do {
+                    checkpoint = step(checkpoint);
+                    divisor = std::gcd(distance(checkpoint), n);
+                } while (divisor == 1);
             }
+            if (1 < divisor && divisor < n) return divisor;
         }
     }
 
@@ -172,6 +177,7 @@ struct PollardRho {
 細かい注意点
 uint64_tの非負整数用。factorizeの入力はn>=1、n=1では空配列。
 is_primeは使用基底によりuint64_t全域で決定的。因数探索のPollard Rhoは乱択。
+Brent法で軌道を進め、差の積をまとめてGCDを求める。
 素因数は重複込みの昇順、factorize_countは素因数と指数の昇順。
 mod_mulは__uint128_tを使用。mod_mul/mod_powの法は正。
 
@@ -181,6 +187,8 @@ PollardRho::factorize(n);       // vector<uint64_t>: 素因数分解、乱択
 PollardRho::factorize_count(n); // vector<pair<uint64_t,int>>: 素因数と指数
 PollardRho::mod_pow(a,b,mod);   // uint64_t: a^b mod mod O(log b)
 PollardRho::mod_mul(a,b,mod);   // uint64_t: a*b mod mod O(1)
+PollardRho::rho(n);             // uint64_t: 合成数nの非自明因子、乱択
+PollardRho::factorize_impl(n,result); // void: nの素因数をresultに追記、乱択
 
 基本の関数
 auto prime = PollardRho::is_prime(1000000007); // true

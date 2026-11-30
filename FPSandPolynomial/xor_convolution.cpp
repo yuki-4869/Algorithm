@@ -4,10 +4,9 @@ class FWHT {
 
     static bool pow2(int n) { return n > 0 && !(n & (n - 1)); }
 
-    static int ceil_pow2(int n) {
-        int s = 1;
-        while (s < n) s <<= 1;
-        return s;
+    static int ceil_pow2(size_t n) {
+        if (n > (1u << 30)) std::abort();
+        return static_cast<int>(std::bit_ceil(n));
     }
 
     static ll inv_mod(ll a, ll mod) {
@@ -24,11 +23,38 @@ class FWHT {
         return (ll)x;
     }
 
+    static void butterflies_mod(vector<ll>& a, std::uint64_t mod) {
+        const int n = a.size();
+        for (int len = 1; len < n; len <<= 1)
+            for (int i = 0; i < n; i += len << 1)
+                for (int j = 0; j < len; ++j) {
+                    const std::uint64_t x = a[i + j], y = a[i + len + j];
+                    const std::uint64_t sum = x + y;
+                    a[i + j] = static_cast<ll>(sum < mod ? sum : sum - mod);
+                    a[i + len + j] = static_cast<ll>(x >= y ? x - y : x + mod - y);
+                }
+    }
+
+    static void normalize_mod(vector<ll>& a, ll mod) {
+        for (auto& x : a) {
+            if (x < 0 || x >= mod) {
+                x %= mod;
+                if (x < 0) x += mod;
+            }
+        }
+    }
+
+    static void scale_mod(vector<ll>& a, ll mod) {
+        const ll inverse = inv_mod(static_cast<ll>(a.size()), mod);
+        for (auto& x : a) x = (i128)x * inverse % mod;
+    }
+
 public:
     template<class T>
     static void transform(vector<T>& a, bool inverse = false) {
-        int n = a.size();
-        do { if (!(pow2(n))) std::abort(); } while (false);
+        if (a.size() > (1u << 30)) std::abort();
+        const int n = a.size();
+        if (!pow2(n)) std::abort();
 
         for (int len = 1; len < n; len <<= 1)
             for (int i = 0; i < n; i += len << 1)
@@ -57,38 +83,28 @@ public:
     }
 
     static void transform_mod(vector<ll>& a, ll mod, bool inverse = false) {
-        int n = a.size();
-        do { if (!(mod >= 2 && pow2(n))) std::abort(); } while (false);
-
-        for (auto& x : a) x = (x % mod + mod) % mod;
-
-        for (int len = 1; len < n; len <<= 1)
-            for (int i = 0; i < n; i += len << 1)
-                for (int j = 0; j < len; j++) {
-                    ll x = a[i + j], y = a[i + len + j];
-                    a[i + j] = (i128(x) + y) % mod;
-                    a[i + len + j] = (i128(x) - y + mod) % mod;
-                }
-
-        if (inverse) {
-            do { if (!(gcd((ll)n, mod) == 1)) std::abort(); } while (false);
-            ll inv = inv_mod(n, mod);
-            for (auto& x : a) x = (i128)x * inv % mod;
-        }
+        if (a.size() > (1u << 30)) std::abort();
+        const int n = a.size();
+        if (mod < 2 || !pow2(n)) std::abort();
+        if (inverse && std::gcd((ll)n, mod) != 1) std::abort();
+        normalize_mod(a, mod);
+        butterflies_mod(a, mod);
+        if (inverse) scale_mod(a, mod);
     }
 
     static vector<ll> convolution_mod(vector<ll> a, vector<ll> b, ll mod) {
         if (a.empty() || b.empty()) return {};
 
         int n = ceil_pow2(max(a.size(), b.size()));
-        do { if (!(gcd((ll)n, mod) == 1)) std::abort(); } while (false);
+        if (mod < 2 || std::gcd((ll)n, mod) != 1) std::abort();
 
         a.resize(n); b.resize(n);
         transform_mod(a, mod);
         transform_mod(b, mod);
 
         for (int i = 0; i < n; i++) a[i] = (i128)a[i] * b[i] % mod;
-        transform_mod(a, mod, true);
+        butterflies_mod(a, mod);
+        scale_mod(a, mod);
 
         return a;
     }
@@ -97,9 +113,10 @@ public:
 /*
 細かい注意点
 C[k]=Σ_{i xor j=k}A[i]B[j]。計算量O(N log N)。
-convolutionはmax(|A|,|B|)以上の最小2冪へ0埋め。transform単体は非空の2冪長を渡す。
+convolutionはmax(|A|,|B|)以上の最小2冪へ0埋め。transform単体は非空の2冪長を渡す。変換長は2^30以下。
 通常版はlong long/double/modintなどに対応。途中計算が型の範囲に収まること。
-mod版の逆変換にはgcd(N,mod)=1が必要。積の中間計算は__int128。
+mod版は2<=mod<=LLONG_MAX。逆変換にはgcd(N,mod)=1が必要。
+加減算はunsigned 64bitで条件付き補正し、積には__int128を使う。
 
 使える関数一覧
 auto C = FWHT::convolution(A,B);                // XOR畳み込み

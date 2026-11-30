@@ -1,9 +1,13 @@
 mint binom_prefix_sum(ll n,ll k){
-    if(k<0) return 0;
-    k=min(k,n);
-    mint ret=0;
-    rep(i,k+1) ret+=nCr(n,i);
-    return ret;
+    if(n<0||k<0)return 0;
+    if(k>=n)return mint(2).pow(n);
+    ensure_factorial(n);
+    const bool complement=k>=n-k;
+    const ll terms=complement?n-k:k+1;
+    mint sum=0;
+    for(ll i=0;i<terms;++i)sum+=finv[i]*finv[n-i];
+    sum*=fac[n];
+    return complement?pow2[n]-sum:sum;
 }
 
 struct BinomPrefixState{
@@ -59,13 +63,14 @@ struct BinomPrefixState{
 
 /*
 細かい注意点
-F(N,K)=Σ_{i=0}^K C(N,i)。N>=0。mintとnCrを基本テンプレートから使用する。
+F(N,K)=Σ_{i=0}^K C(N,i)。N>=0。mint、nCr、ensure_factorial、fac、finv、pow2を基本テンプレートから使用する。
+0<=K<Nのときは対称性を使って項数の少ない側を足す。K>=Nのときは2^Nを返す。
 最大Nまでfactorialで先に前計算すれば、各1段の遷移O(1)、shiftはO(|dn|)。
 dn>=0なら0<=dk<=dn、dn<0ならdn<=dk<=0。遷移後もN>=0。
 down系はN>=1でのみ使用する。K<0の累積和は0、K>NはNまでの和。
 
 使える関数一覧
-binom_prefix_sum(N,K);       // mint: 累積和 O(min(N,K))、前計算後。K<0ならO(1)
+binom_prefix_sum(N,K);       // mint: 0<=K<Nなら前計算後O(min(K+1,N-K))。K<0はO(1)、K>=NはO(log(N+2))
 BinomPrefixState state(N,K); // 同じ累積和で初期化
 state.value();              // mint: 現在値 O(1)
 state.down_keep();          // void: (N,K)->(N-1,K) O(1)

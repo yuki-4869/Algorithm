@@ -1,11 +1,20 @@
 std::vector<std::vector<int>> complement_components(int n, const std::vector<std::pair<int,int>>& edges) {
     if (n < 0) std::abort();
-    std::vector<std::vector<int>> adj(n);
+    std::vector<std::size_t> offset(static_cast<std::size_t>(n)+1);
     for (auto [u,v] : edges) {
         if (u < 0 || v < 0 || u >= n || v >= n) std::abort();
         if (u != v) {
-            adj[u].push_back(v);
-            adj[v].push_back(u);
+            ++offset[u+1];
+            ++offset[v+1];
+        }
+    }
+    std::partial_sum(offset.begin(),offset.end(),offset.begin());
+    std::vector<int> adj(offset.back());
+    {
+        auto cursor = offset;
+        for (auto [u,v] : edges) if (u != v) {
+            adj[cursor[u]++] = v;
+            adj[cursor[v]++] = u;
         }
     }
     std::vector<int> next(n), blocked(n,-1);
@@ -18,7 +27,7 @@ std::vector<std::vector<int>> complement_components(int n, const std::vector<std
         auto& component = result.back();
         for (std::size_t i = 0; i < component.size(); ++i) {
             const int u = component[i];
-            for (int v : adj[u]) blocked[v] = u;
+            for (std::size_t j = offset[u]; j < offset[u+1]; ++j) blocked[adj[j]] = u;
             int* link = &head;
             while (*link != n) {
                 const int v = *link;

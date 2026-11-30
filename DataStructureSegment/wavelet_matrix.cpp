@@ -15,8 +15,13 @@ struct WaveletMatrix {
     }
 
     void build(const vector<T>& a) {
-        n = a.size();
-
+        if (a.size() >= static_cast<size_t>(INT_MAX)) std::abort();
+        n = static_cast<int>(a.size());
+        if (&a == &values) {
+            const auto copy = a;
+            build(copy);
+            return;
+        }
         values = a;
         sort(values.begin(), values.end());
         values.erase(
@@ -29,6 +34,11 @@ struct WaveletMatrix {
         log = 0;
         while ((1LL << log) < max(1, sigma)) {
             log++;
+        }
+        if (log == 0) {
+            bit_sum.clear();
+            mid.clear();
+            return;
         }
 
         vector<int> cur(n);
@@ -49,42 +59,21 @@ struct WaveletMatrix {
 
         mid.assign(log, 0);
 
+        vector<int> next(n);
         for (int level = log - 1; level >= 0; level--) {
-            vector<int> zero;
-            vector<int> one;
-
-            zero.reserve(n);
-            one.reserve(n);
-
+            int lo = 0, hi = n - 1;
+            auto& prefix = bit_sum[level];
             for (int i = 0; i < n; i++) {
-                int bit = (cur[i] >> level) & 1;
-
-                bit_sum[level][i + 1] =
-                    bit_sum[level][i] + bit;
-
-                if (bit) {
-                    one.push_back(cur[i]);
-                } else {
-                    zero.push_back(cur[i]);
-                }
+                const int code = cur[i];
+                const int bit = (code >> level) & 1;
+                prefix[i + 1] = prefix[i] + bit;
+                next[lo] = next[hi] = code;
+                lo += 1 - bit;
+                hi -= bit;
             }
-
-            mid[level] = zero.size();
-
-            cur.clear();
-            cur.reserve(n);
-
-            cur.insert(
-                cur.end(),
-                zero.begin(),
-                zero.end()
-            );
-
-            cur.insert(
-                cur.end(),
-                one.begin(),
-                one.end()
-            );
+            mid[level] = lo;
+            reverse(next.begin() + lo, next.end());
+            cur.swap(next);
         }
     }
 
@@ -316,6 +305,7 @@ struct WaveletMatrix {
 /*
 細かい注意点
 静的配列用、0-indexed、区間は[l,r)。構築後の点更新は不可。
+構築の入力長はINT_MAX未満。各段の安定分割の作業配列を使い回す。
 内部で座標圧縮するため、負数・long longも使用できる。
 kth_smallest/kth_largestは0<=k<r-l。prev/nextが存在しなければnullopt。
 
