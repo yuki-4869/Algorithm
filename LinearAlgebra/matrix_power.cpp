@@ -8,6 +8,12 @@ inline std::size_t area(std::size_t rows, std::size_t cols) {
     return rows * cols;
 }
 
+template<class T>
+concept Modint = requires(const T& value) {
+    { T::mod() } -> std::integral;
+    { value.val() } -> std::integral;
+};
+
 template<class Matrix>
 Matrix pow(const Matrix& a, std::uint64_t k) {
     require(a.rows() == a.cols());
@@ -85,6 +91,22 @@ public:
     MatrixMod(size_type rows, size_type cols)
         : rows_(rows), cols_(cols), data_(matrix_power_detail::area(rows, cols)) {}
 
+    template<class T> requires (std::integral<T> || matrix_power_detail::Modint<T>)
+    explicit MatrixMod(const std::vector<std::vector<T>>& a)
+        : MatrixMod(a.size(), a.empty() ? 0 : a.front().size()) {
+        if constexpr (!std::integral<T>) {
+            matrix_power_detail::require(static_cast<std::uint64_t>(T::mod()) == Mod);
+        }
+        for (size_type i = 0; i < rows_; ++i) {
+            matrix_power_detail::require(a[i].size() == cols_);
+            auto* row = (*this)[i];
+            for (size_type j = 0; j < cols_; ++j) {
+                if constexpr (std::integral<T>) row[j] = normalize(a[i][j]);
+                else row[j] = static_cast<value_type>(a[i][j].val());
+            }
+        }
+    }
+
     size_type rows() const { return rows_; }
     size_type cols() const { return cols_; }
     static constexpr value_type mod() { return Mod; }
@@ -100,8 +122,7 @@ public:
 
     void set(size_type row, size_type col, std::int64_t value) {
         matrix_power_detail::require(col < cols_);
-        std::int64_t residue = value % static_cast<std::int64_t>(Mod);
-        (*this)[row][col] = static_cast<value_type>(residue < 0 ? residue + Mod : residue);
+        (*this)[row][col] = normalize(value);
     }
 
     static MatrixMod identity(size_type n) {
@@ -187,6 +208,15 @@ private:
     static constexpr size_type strassen_start = 288;
     size_type rows_, cols_;
     std::vector<value_type> data_;
+
+    template<std::integral T>
+    static value_type normalize(T value) {
+        const auto residue = value % static_cast<std::int64_t>(Mod);
+        if constexpr (std::signed_integral<T>) {
+            if (residue < 0) return static_cast<value_type>(residue + Mod);
+        }
+        return static_cast<value_type>(residue);
+    }
 
     static value_type add(value_type a, value_type b) {
         const value_type sum = a + b;
@@ -464,15 +494,17 @@ private:
 細かい注意点
 添字は0始まり。全型で行列×列ベクトルを計算する。累乗・前計算には正方行列を渡す。
 MatrixMod<Mod>は2<=Mod<=2^30、合成数可。A[i][j]とベクトルには0以上Mod未満を渡す。
-符号付き整数を行列に入れるときはsetを使う。両演算の添字と要素の範囲は呼び出し側で守る。
+二次元vectorは各行を同じ長さにする。空なら0×0。整数は正規化し、modintは行列と同じ法を使う。
+構築後に符号付き整数を代入するにはsetを使う。添字と要素の範囲は呼び出し側で守る。
 MatrixMinPlusの未到達値はzero()。有限値の加算結果はlong longの範囲でzero()未満。
 MatrixBoolの値型はuint8_t。行列・ベクトルの値は0または1。
 SemiringMatrix<Ops>ではvalue_typeはbool以外。半環のzero、one、add、mulと要素の等値比較を用意する。
 pow_sum(k)の和は0<=i<k。k=0では単位行列と零行列を返す。
-次元不一致・前計算範囲外・検出したオーバーフローではメッセージを出さず停止する。
+次元や法の不一致・前計算範囲外・検出したオーバーフローではメッセージを出さず停止する。
 
 使える関数一覧
 MatrixMod<Mod> A(h,w);    // 零行列。SemiringMatrix<Ops>、MatrixMinPlus、MatrixBoolでも同様 O(hw+1)
+MatrixMod<Mod> A(a);      // 二次元vectorをコピーして構築。整数または同じ法のmodint O(h(w+1)+1)
 A.rows(), A.cols();       // size_type: 行数、列数 O(1)
 A[i];                    // value_type* / const value_type*: i行目 O(1)
 A.set(i,j,x);             // void: 符号付き整数xを正規化して代入。MatrixModのみ O(1)
@@ -492,8 +524,10 @@ powers.pow_apply(k,v);    // vector<value_type>: A^k*v。時間O(n+1+popcount(k)
 Mは使用する行列型。T(n)はn次正方行列の積1回の時間、b=max(0,bit_width(k)-1)。
 
 基本の関数
-MatrixMod<> A(2, 2);
-A[0][0] = A[0][1] = A[1][0] = 1;
+vvl a = {{1, 1}, {1, 0}};
+MatrixMod<> A(a);
+vector<vmi> b = {{1, 1}, {1, 0}};
+MatrixMod<> B(b);
 auto fib = A.pow_apply(10, {0, 1});
 auto [power, sum] = A.pow_sum(10);
 MatrixPower powers(A, 1000);
@@ -503,5 +537,5 @@ costs[0][1] = -3;
 MatrixBool edges(2, 2);
 edges[0][1] = 1;
 if (fib[0] != 55 || same != fib || power[0][1] != 55 || sum[0][1] != 88 ||
-    costs.pow(1)[0][1] != -3 || !edges.pow(1)[0][1]) std::abort();
+    B.pow(10)[0][1] != 55 || costs.pow(1)[0][1] != -3 || !edges.pow(1)[0][1]) std::abort();
 */
