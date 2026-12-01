@@ -51,11 +51,16 @@ private:
         if(t->has_assign) apply_assign(t->l,t->assign_val),apply_assign(t->r,t->assign_val),t->has_assign=false;
         if(t->rev) apply_rev(t->l),apply_rev(t->r),t->rev=false;
     }
+    template<bool building=false>
     static void pull(Node*t){
         if(!t)return;
         t->sz=1+sz(t->l)+sz(t->r);
-        t->h=t->l?concat(t->l->h,t->own):t->own;
-        if(t->r)t->h=concat(t->h,t->r->h);
+        if constexpr(building){
+            const Hash left=t->l?concat(t->l->h,t->own):t->own;
+            t->h=t->r?concat(left,t->r->h):left;
+        }else{
+            t->h=concat(concat(hs(t->l),t->own),hs(t->r));
+        }
     }
     static Node* merge(Node*a,Node*b){
         if(!a)return b; if(!b)return a;
@@ -82,7 +87,7 @@ private:
         return result;
     }
     static void destroy(Node*t){ if(!t)return; destroy(t->l);destroy(t->r);delete t; }
-    static void rebuild(Node*t){ if(!t)return; rebuild(t->l);rebuild(t->r);pull(t); }
+    static void rebuild(Node*t){ if(!t)return; rebuild(t->l);rebuild(t->r);pull<true>(t); }
     static Node* build_nodes(const vector<ll>&a){
         if(a.empty())return nullptr; vector<Node*> st; st.reserve(a.size());
         for(ll x:a){ Node*cur=new Node(x),*last=nullptr; while(!st.empty()&&st.back()->pri<cur->pri) last=st.back(),st.pop_back(); cur->l=last; if(!st.empty())st.back()->r=cur; st.push_back(cur); }
@@ -193,7 +198,7 @@ public:
 回文半径dは奇数中心なら[c-d,c+d+1)、偶数中心なら[c-d,c+d)。
 Treapのpriorityも乱択。計算量は期待値。cut_and_pasteのposは切り取り後の位置。
 swap_rangesはr1<=l2の非交差区間。木本体の浅いコピーはしない。
-部分木を再集約するとき、空の子とのハッシュ連結を省く。
+Treapを一括構築するとき、空の子とのハッシュ連結を省く。
 
 使える関数一覧
 DynamicRollingHash rh(s) string sで構築 O(N)
