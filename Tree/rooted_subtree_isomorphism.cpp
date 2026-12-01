@@ -26,6 +26,7 @@ std::vector<int> rooted_subtree_ids(const std::vector<int>& parent) {
     }
     if (order.size() != parent.size()) std::abort();
     std::vector<int> ids(n), single(n,-1), signature;
+    std::map<std::uint64_t,int> pairs;
     std::map<std::vector<int>,int> signatures;
     int next_id = 0, leaf = -1;
     for (auto it = order.rbegin(); it != order.rend(); ++it) {
@@ -35,6 +36,12 @@ std::vector<int> rooted_subtree_ids(const std::vector<int>& parent) {
             int& id = begin == end ? leaf : single[ids[children[begin]]];
             if (id == -1) id = next_id++;
             ids[v] = id;
+        } else if(end-begin==2){
+            const auto [a,b]=std::minmax(ids[children[begin]],ids[children[begin+1]]);
+            const auto key=(std::uint64_t(a)<<32)|std::uint32_t(b);
+            const auto [position,inserted]=pairs.try_emplace(key,next_id);
+            ids[v]=position->second;
+            if(inserted)++next_id;
         } else {
             signature.clear();
             for (int i = begin; i < end; ++i) signature.push_back(ids[children[i]]);
@@ -52,6 +59,7 @@ std::vector<int> rooted_subtree_ids(const std::vector<int>& parent) {
 parent[v]は親の0始まり頂点番号、根は-1。木・森・空入力に対応。親番号に大小関係は不要。
 子の順序を区別しない。同じ呼び出し内で、根付き部分木が同型である場合に限りIDが一致する。
 葉と子が1つの形は配列で分類し、子が複数あるときはソートしたID列を照合する。
+子2個のIDの組を一つの64 bitキーとして扱う。
 
 使える関数一覧
 rooted_subtree_ids(parent); // vector<int>: 各頂点の部分木の同型ID。0から連番

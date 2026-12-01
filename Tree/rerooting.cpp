@@ -107,6 +107,7 @@ public:
         do { if (!((int)order.size() == n)) std::abort(); } while (false);
 
         subdp.assign(n, identity);
+        vector<DP> incoming(n,identity);
 
         for (int oi = n - 1; oi >= 0; oi--) {
             int v = order[oi];
@@ -118,61 +119,33 @@ public:
 
                 if (parent[to] != v) continue;
 
-                value = merge(
-                    value,
-                    lift(
-                        subdp[to],
-                        e.data,
-                        to,
-                        v
-                    )
-                );
+                incoming[to]=lift(subdp[to],e.data,to,v);
+                value=merge(value,std::as_const(incoming)[to]);
             }
 
             subdp[v] = add_vertex(value, v);
         }
 
-        vector<DP> up(n, identity);
-
         answer.assign(n, identity);
-        vector<DP> value, prefix{identity}, suffix{identity};
+        vector<DP> prefix{identity}, suffix{identity};
 
         for (int v : order) {
             int m = graph[v].size();
 
-            if(value.size()<static_cast<size_t>(m)){
-                value.resize(m,identity);
+            if(prefix.size()<=static_cast<size_t>(m)){
                 prefix.resize(m+1,identity);
                 suffix.resize(m+1,identity);
             }
 
-            for (int i = 0; i < m; i++) {
-                auto& e = graph[v][i];
-
-                if (e.id == parent_edge[v]) {
-                    value[i] = up[v];
-                } else {
-                    value[i] = lift(
-                        subdp[e.to],
-                        e.data,
-                        e.to,
-                        v
-                    );
-                }
-            }
-
+            auto value=[&](int i)->decltype(auto) {
+                const auto& e=graph[v][i];
+                return std::as_const(incoming)[e.id==parent_edge[v]?v:e.to];
+            };
             prefix[0]=identity;
             suffix[m]=identity;
 
-            for (int i = 0; i < m; i++) {
-                prefix[i + 1] =
-                    merge(prefix[i], value[i]);
-            }
-
-            for (int i = m - 1; i >= 0; i--) {
-                suffix[i] =
-                    merge(value[i], suffix[i + 1]);
-            }
+            for(int i=0;i<m;++i)prefix[i+1]=merge(prefix[i],value(i));
+            for(int i=m-1;i>=0;--i)suffix[i]=merge(value(i),suffix[i+1]);
 
             answer[v] =
                 add_vertex(prefix[m], v);
@@ -190,7 +163,7 @@ public:
                 DP from_v =
                     add_vertex(without_child, v);
 
-                up[e.to] = lift(
+                incoming[e.to] = lift(
                     from_v,
                     e.data,
                     v,
@@ -286,6 +259,7 @@ mergeは結合則を満たし、identityは単位元。liftはfrom側の情報�
 add_vertexは集約結果に頂点自身を反映する。各演算O(1)なら全体O(N)。
 再帰を使わない。build(root)のrootは内部計算用で、answer[v]は常にvを根とした答え。
 subdp[v]はbuildで指定した根に対する部分木側のDP。
+liftは同じ引数で同じ値を返すこと。子から親へのliftの値を再利用する。
 
 graph/Graphは連結な無向木で両方向に登録する。Graphの重みは両方向で一致させ、Eに変換する。
 graphでは各辺にedge_valueを使う。隣接リストの各行の順序を維持する。照会の前にbuildする。

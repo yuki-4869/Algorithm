@@ -155,7 +155,8 @@ public:
         do { if (!(0 <= a && a < n)) std::abort(); } while (false);
         do { if (!(0 <= b && b < n)) std::abort(); } while (false);
 
-        return lca(a, b) == a;
+        if(depth[a]<0||depth[b]<0)std::abort();
+        return depth[a]<=depth[b]&&ascend(b,static_cast<unsigned>(depth[b]-depth[a]))==a;
     }
 
 private:
@@ -170,6 +171,7 @@ private:
 0-indexed、無向木。全辺をadd_edgeしてからbuild(root)。
 dist_edgesは辺数、distは辺重みの総和。重みと中間演算がTに収まること。
 kth_ancestor/jumpで該当頂点がなければ-1。jumpのkは辺数で数える。
+is_ancestorはbをaと同じ深さまで移動して判定する。
 
 隣接リストからも構築できる。graphは全辺の長さ1、Graphは{行き先,辺重み}。
 指定根から全頂点に届く無向木または親から子への木を渡す。辺重みと距離はTに収まること。

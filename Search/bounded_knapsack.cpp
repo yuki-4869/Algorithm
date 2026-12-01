@@ -13,6 +13,13 @@ vector<LL> bounded_knapsack(ll capacity,const vector<tu>& items){
             for(ll x=weight;x<=capacity;++x)best[x]=max(best[x],best[x-weight]+value);
             continue;
         }
+        if(count<=3){
+            for(ll x=capacity;x>=weight;--x)best[x]=max(best[x],best[x-weight]+value);
+            const ll other_weight=(count-1)*weight;
+            const LL other_value=LL(count-1)*value;
+            for(ll x=capacity;x>=other_weight;--x)best[x]=max(best[x],best[x-other_weight]+other_value);
+            continue;
+        }
         for(ll residue=0;residue<weight;++residue){
             candidates.clear();
             size_t head=0;
@@ -37,6 +44,7 @@ itemsの各要素はtu{重量,価値,上限個数}。重量は正、上限個数
 返り値best[c]は総重量がc以下となる最大価値。添字cは0からcapacityまで。
 中間値と答えはLLで計算。基本テンプレートのll、LL、tuを使用し、追加のincludeは不要。
 1個だけの品物は降順、容量から選べる最大個数以上ある品物は昇順にDPを更新する。
+上限2個・3個では品物を二つの0-1更新に分ける。
 
 使える関数一覧
 auto best=bounded_knapsack(capacity,items); // vector<LL>、全容量の最大価値、O((N+1)(capacity+1))時間・O(capacity+1)領域

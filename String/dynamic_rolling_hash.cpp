@@ -51,7 +51,12 @@ private:
         if(t->has_assign) apply_assign(t->l,t->assign_val),apply_assign(t->r,t->assign_val),t->has_assign=false;
         if(t->rev) apply_rev(t->l),apply_rev(t->r),t->rev=false;
     }
-    static void pull(Node*t){ if(t) t->sz=1+sz(t->l)+sz(t->r),t->h=concat(concat(hs(t->l),t->own),hs(t->r)); }
+    static void pull(Node*t){
+        if(!t)return;
+        t->sz=1+sz(t->l)+sz(t->r);
+        t->h=t->l?concat(t->l->h,t->own):t->own;
+        if(t->r)t->h=concat(t->h,t->r->h);
+    }
     static Node* merge(Node*a,Node*b){
         if(!a)return b; if(!b)return a;
         if(a->pri>b->pri){ push(a);a->r=merge(a->r,b);pull(a);return a; }
@@ -188,6 +193,7 @@ public:
 回文半径dは奇数中心なら[c-d,c+d+1)、偶数中心なら[c-d,c+d)。
 Treapのpriorityも乱択。計算量は期待値。cut_and_pasteのposは切り取り後の位置。
 swap_rangesはr1<=l2の非交差区間。木本体の浅いコピーはしない。
+部分木を再集約するとき、空の子とのハッシュ連結を省く。
 
 使える関数一覧
 DynamicRollingHash rh(s) string sで構築 O(N)

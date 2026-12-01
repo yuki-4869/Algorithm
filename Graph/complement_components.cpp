@@ -25,7 +25,7 @@ std::vector<std::vector<int>> complement_components(int n, const std::vector<std
         result.push_back({head});
         head = next[head];
         auto& component = result.back();
-        for (std::size_t i = 0; i < component.size(); ++i) {
+        for (std::size_t i = 0; i < component.size() && head != n; ++i) {
             const int u = component[i];
             for (std::size_t j = offset[u]; j < offset[u+1]; ++j) blocked[adj[j]] = u;
             int* link = &head;
@@ -64,6 +64,7 @@ std::vector<std::vector<int>> complement_components(const std::vector<std::vecto
 細かい注意点
 頂点は0始まり。入力は元の無向グラフの辺。自己ループは無視し、多重辺も許す。
 補グラフを明示的に構築せず、未確定頂点を連結リストで管理する。
+未確定頂点がなくなった時点で探索を終える。
 
 隣接リスト版はgraph/Graph。無向辺は両方向に登録する。Graphの辺重みは使わない。
 自己ループは無視する。

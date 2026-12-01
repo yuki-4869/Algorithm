@@ -1,8 +1,53 @@
+namespace subset_convolution_detail {
+    template<class T>
+    optional<std::vector<T>> sparse_product(const std::vector<T>& f,const std::vector<T>& g,int bits){
+        const std::size_t size=f.size();
+        const auto cutoff=std::min<std::size_t>(64,std::size_t(bits+1)*std::size_t(bits+1)/4+1);
+        const std::vector<T>* sparse=&f;
+        const std::vector<T>* dense=&g;
+        std::vector<std::size_t> nonzero;
+        nonzero.reserve(cutoff+1);
+        const auto collect=[&](const std::vector<T>& values){
+            nonzero.clear();
+            for(std::size_t i=0;i<size;++i){
+                if(values[i]==T(0))continue;
+                nonzero.push_back(i);
+                if(nonzero.size()>cutoff)break;
+            }
+            return nonzero.size()<=cutoff;
+        };
+        bool use_direct=collect(*sparse);
+        if(!use_direct){
+            std::swap(sparse,dense);
+            use_direct=collect(*sparse);
+        }
+        if(use_direct){
+            std::vector<T> polynomial(size);
+            const auto full=size-1;
+            for(auto mask:nonzero){
+                const auto available=full^mask;
+                auto sub=available;
+                while(true){
+                    polynomial[mask|sub]+=(*sparse)[mask]*(*dense)[sub];
+                    if(sub==0)break;
+                    sub=(sub-1)&available;
+                }
+            }
+            return polynomial;
+        }
+        return nullopt;
+    }
+}
+
 template<class T>
 std::vector<T> subset_convolution(const std::vector<T>& f, const std::vector<T>& g) {
     const std::size_t size = f.size();
     if (g.size() != size || !std::has_single_bit(size)) std::abort();
     const int bits = std::bit_width(size)-1;
+    if constexpr(atcoder::internal::is_static_modint<T>::value){
+        auto sparse=subset_convolution_detail::sparse_product(f,g,bits);
+        if(sparse)return std::move(*sparse);
+    }
     const std::size_t rows = bits+1;
     if (size > f.max_size()/rows) std::abort();
     std::vector<T> left(size*rows,T(0)), right(size*rows,T(0));
@@ -74,6 +119,7 @@ std::vector<T> subset_convolution(const std::vector<T>& f, const std::vector<T>&
 配列長は両方とも2^N。添字は部分集合のビットマスク。
 加算・減算・乗算を使う。整数型では途中の値も型に収まること。modintを使える。
 T=boolの代わりに、必要な環の演算を持つ型を使う。
+static_modintで一方の非零項が少なければ、互いに素になる相手マスクを直接走査する。
 
 使える関数一覧
 subset_convolution(f,g); // vector<T>: h[S]=sum_{A subset S} f[A]*g[S xor A]

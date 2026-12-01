@@ -41,8 +41,6 @@ struct XorBasis {
 
     T max_xor(T x = 0) const {
         for (int i = B - 1; i >= 0; i--) {
-            if (basis[i] == 0) continue;
-
             x = max(x, static_cast<T>(x ^ basis[i]));
         }
 
@@ -51,8 +49,6 @@ struct XorBasis {
 
     T min_xor(T x = 0) const {
         for (int i = B - 1; i >= 0; i--) {
-            if (basis[i] == 0) continue;
-
             x = min(x, static_cast<T>(x ^ basis[i]));
         }
 
@@ -109,6 +105,7 @@ private:
 異なるXOR値は2^rank個。unsigned long longなら基底は最大64本。
 log MAXはTのビット数に相当する。
 insertとcontainsは現在値の最上位の1へ直接進む。
+max_xorとmin_xorは基底値0の判定を省いて大小比較する。
 
 使える関数一覧
 XorBasis<unsigned long long> xb;               // 空の XOR Basis を作成

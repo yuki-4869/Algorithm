@@ -25,14 +25,36 @@ class FWHT {
 
     static void butterflies_mod(vector<ll>& a, std::uint64_t mod) {
         const int n = a.size();
-        for (int len = 1; len < n; len <<= 1)
-            for (int i = 0; i < n; i += len << 1)
-                for (int j = 0; j < len; ++j) {
-                    const std::uint64_t x = a[i + j], y = a[i + len + j];
-                    const std::uint64_t sum = x + y;
-                    a[i + j] = static_cast<ll>(sum < mod ? sum : sum - mod);
-                    a[i + len + j] = static_cast<ll>(x >= y ? x - y : x + mod - y);
+        auto add=[&](std::uint64_t x,std::uint64_t y){
+            const auto sum=x+y;
+            return sum<mod?sum:sum-mod;
+        };
+        auto sub=[&](std::uint64_t x,std::uint64_t y){
+            return x>=y?x-y:x+mod-y;
+        };
+        int len=1;
+        for(;len<=n/4;len*=4){
+            for(int i=0;i<n;i+=4*len){
+                auto* block=a.data()+i;
+                for(int j=0;j<len;++j){
+                    const auto x0=std::uint64_t(block[j]),x1=std::uint64_t(block[j+len]);
+                    const auto x2=std::uint64_t(block[j+2*len]),x3=std::uint64_t(block[j+3*len]);
+                    const auto lo=add(x0,x1),hi=add(x2,x3);
+                    const auto diff_lo=sub(x0,x1),diff_hi=sub(x2,x3);
+                    block[j]=add(lo,hi);
+                    block[j+len]=add(diff_lo,diff_hi);
+                    block[j+2*len]=sub(lo,hi);
+                    block[j+3*len]=sub(diff_lo,diff_hi);
                 }
+            }
+        }
+        if(len<n){
+            for(int i=0;i<len;++i){
+                const auto x=std::uint64_t(a[i]),y=std::uint64_t(a[i+len]);
+                a[i]=add(x,y);
+                a[i+len]=sub(x,y);
+            }
+        }
     }
 
     static void normalize_mod(vector<ll>& a, ll mod) {
@@ -44,9 +66,24 @@ class FWHT {
         }
     }
 
+    static void multiply_mod(vector<ll>& a,const vector<ll>* b,ll factor,ll mod){
+        const auto modulus=std::uint64_t(mod);
+        if(modulus<=UINT32_MAX){
+            const auto inverse=UINT64_MAX/modulus+1;
+            for(size_t i=0;i<a.size();++i){
+                const auto y=std::uint64_t(b?(*b)[i]:factor);
+                const auto product=std::uint64_t(a[i])*y;
+                const auto quotient=std::uint64_t((__uint128_t(product)*inverse)>>64);
+                const auto multiple=quotient*modulus;
+                a[i]=static_cast<ll>(product-multiple+(product<multiple?modulus:0));
+            }
+        }else{
+            for(size_t i=0;i<a.size();++i)a[i]=(i128)a[i]*(b?(*b)[i]:factor)%mod;
+        }
+    }
+
     static void scale_mod(vector<ll>& a, ll mod) {
-        const ll inverse = inv_mod(static_cast<ll>(a.size()), mod);
-        for (auto& x : a) x = (i128)x * inverse % mod;
+        multiply_mod(a,nullptr,inv_mod(static_cast<ll>(a.size()),mod),mod);
     }
 
 public:
@@ -102,7 +139,7 @@ public:
         transform_mod(a, mod);
         transform_mod(b, mod);
 
-        for (int i = 0; i < n; i++) a[i] = (i128)a[i] * b[i] % mod;
+        multiply_mod(a,&b,0,mod);
         butterflies_mod(a, mod);
         scale_mod(a, mod);
 
@@ -116,7 +153,8 @@ C[k]=Σ_{i xor j=k}A[i]B[j]。計算量O(N log N)。
 convolutionはmax(|A|,|B|)以上の最小2冪へ0埋め。transform単体は非空の2冪長を渡す。変換長は2^30以下。
 通常版はlong long/double/modintなどに対応。途中計算が型の範囲に収まること。
 mod版は2<=mod<=LLONG_MAX。逆変換にはgcd(N,mod)=1が必要。
-加減算はunsigned 64bitで条件付き補正し、積には__int128を使う。
+加減算はunsigned 64bitで条件付き補正する。積の剰余は法の値域で使い分ける。
+mod版は蝶演算を2段ずつまとめる。法が32 bit以内なら、積の剰余に事前計算した逆数を使う。
 
 使える関数一覧
 auto C = FWHT::convolution(A,B);                // XOR畳み込み

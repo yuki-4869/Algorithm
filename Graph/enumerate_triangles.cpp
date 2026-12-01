@@ -26,6 +26,7 @@ void enumerate_triangles(int n, const std::vector<std::pair<int,int>>& edges, F&
     }
     std::vector<int> mark(n,-1);
     for (int u = 0; u < n; ++u) {
+        if (offset[u+1]-offset[u] < 2) continue;
         for (std::size_t i = offset[u]; i < offset[u+1]; ++i) mark[out[i]] = u;
         for (std::size_t i = offset[u]; i < offset[u+1]; ++i) {
             const int v = out[i];
@@ -59,6 +60,7 @@ void enumerate_triangles(const std::vector<std::vector<Entry>>& adjacency,F&& vi
 細かい注意点
 0始まりの単純無向グラフ。各辺を1回だけ登録する。三角形内の順序は次数・頂点番号の昇順。
 列挙全体の順序には依存しないこと。入力の辺を列挙中に変更しない。
+向き付け後の出次数が2未満の頂点からは列挙しない。
 
 隣接リスト版はgraph/Graph。無向辺は両方向に登録する。Graphの辺重みは使わない。
 自己ループは無視する。

@@ -1,11 +1,27 @@
 namespace run_enumerate_detail {
 class Lce {
 public:
-    explicit Lce(const std::vector<int>& text) : rank_(text.size()) {
+    explicit Lce(const std::vector<int>& text, std::vector<int>* opposite = nullptr) : rank_(text.size()) {
         if (text.empty()) return;
         const auto suffix = atcoder::suffix_array(text,255);
         for (int i = 0; i < static_cast<int>(suffix.size()); ++i) rank_[suffix[i]] = i;
         adjacent_=atcoder::lcp_array(text,suffix);
+        if(opposite!=nullptr){
+            const int n=static_cast<int>(suffix.size());
+            opposite->resize(n);
+            std::vector<int> prefixes;
+            auto close=[&](int next){
+                const int prefix=prefixes.back();
+                prefixes.pop_back();
+                (*opposite)[suffix[prefix]]-=next-prefix-1;
+            };
+            for(int i=0;i<n;++i){
+                while(!prefixes.empty()&&n-suffix[prefixes.back()]>adjacent_[i-1])close(i);
+                (*opposite)[suffix[i]]=n-1-i+static_cast<int>(prefixes.size());
+                if(i<n-1&&adjacent_[i]==n-suffix[i])prefixes.push_back(i);
+            }
+            while(!prefixes.empty())close(n);
+        }
         const int m=static_cast<int>(adjacent_.size());
         const unsigned width=std::bit_ceil(static_cast<unsigned>(std::bit_width(static_cast<unsigned>(m))));
         block_shift_=std::countr_zero(width);
@@ -73,12 +89,16 @@ std::vector<std::tuple<int,int,int>> enumerate_runs(std::string_view s) {
     const int n = static_cast<int>(s.size());
     if (n < 2) return {};
     if(std::all_of(s.begin()+1,s.end(),[&](char ch){return ch==s.front();}))return {{1,0,n}};
-    std::vector<int> text(s.begin(),s.end());
-    for (int& symbol : text) symbol = static_cast<unsigned char>(symbol);
-    const run_enumerate_detail::Lce forward(text);
-    std::reverse(text.begin(),text.end());
-    const run_enumerate_detail::Lce backward(text);
-    std::reverse(text.begin(),text.end());
+    auto text=[&](bool reverse){
+        std::vector<int> keys;
+        keys.reserve(n);
+        if(reverse)for(auto it=s.rbegin();it!=s.rend();++it)keys.push_back(static_cast<unsigned char>(*it));
+        else for(unsigned char c:s)keys.push_back(c);
+        return keys;
+    };
+    const run_enumerate_detail::Lce backward(text(true));
+    std::vector<int> opposite;
+    const run_enumerate_detail::Lce forward(text(false),&opposite);
 
     std::vector<std::tuple<int,int,int>> result;
     std::vector<int> stack;
@@ -102,10 +122,7 @@ std::vector<std::tuple<int,int,int>> enumerate_runs(std::string_view s) {
         }
     };
     collect(forward.ranks());
-    for (int& symbol : text) symbol = 255-symbol;
-    const auto suffix = atcoder::suffix_array(text,255);
-    for (int i = 0; i < n; ++i) text[suffix[i]] = i;
-    collect(text);
+    collect(opposite);
     std::sort(result.begin(),result.end());
     result.erase(std::unique(result.begin(),result.end()),result.end());
     return result;
@@ -116,6 +133,7 @@ std::vector<std::tuple<int,int,int>> enumerate_runs(std::string_view s) {
 区間は0-indexedの[l,r)。最小周期tを持ち、長さが2t以上で、周期tを保ったまま延長できない区間を返す。
 バイト列として扱い、空文字列にも対応。長さはINT_MAX未満。
 codecfではatcoder/stringを追加で読む。
+逆の文字順の接尾辞順位を、正方向の接尾辞配列と隣接LCPから復元する。
 
 使える関数一覧
 enumerate_runs(s); // vector<tuple<int,int,int>>: (最小周期,左端,右端) の辞書順 O(N log(N+1)) 時間・O(N) 領域

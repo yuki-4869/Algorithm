@@ -20,13 +20,15 @@ ll minimum_rotation(const string&s){
     if(s.size()>static_cast<size_t>(INT_MAX))std::abort();
     const ll n=static_cast<ll>(s.size());
     if(n==0)return 0;
-    auto at=[&](ll i){return static_cast<unsigned char>(s[i%n]);};
+    auto at=[&](ll i){return static_cast<unsigned char>(s[i<n?i:i-n]);};
     ll i=0,result=0;
     while(i<n){
         result=i;
         ll j=i+1,k=i;
-        while(j<2*n&&at(k)<=at(j)){
-            if(at(k)<at(j))k=i;
+        while(j<2*n){
+            const auto a=at(k),b=at(j);
+            if(a>b)break;
+            if(a<b)k=i;
             else ++k;
             ++j;
         }
@@ -46,6 +48,7 @@ Lyndon語は空でなく、すべての空でない真の接尾辞より辞書�
 分解結果は0-indexedの半開区間[l,r)。空文字列なら空vector。
 最小巡回シフトはs[p..N)+s[0..p)の最小化。複数の最小解があれば最小のp、空なら0を返す。
 最小巡回シフトは文字列を返さず開始位置だけを返す。反転を同一視する処理は呼び出し側で行う。
+minimum_rotationは添字の剰余演算を使わずに巡回位置を参照する。
 
 使える関数一覧
 vector<pll> lyndon_factorization(s); // 各Lyndon因子の[l,r)を左から返す O(N)時間・返り値O(N)領域・作業領域O(1)

@@ -33,11 +33,22 @@ std::vector<bool> wildcard_pattern_matching(std::string_view text,std::string_vi
         }
         return result;
     }
-    if(m<=60){
-        for(int i=0;i<starts;++i){
-            int j=0;
-            while(j<m&&(text[i+j]==pattern[j]||text[i+j]=='*'||pattern[j]=='*'))++j;
-            result[i]=j==m;
+    if(m<=64){
+        array<std::uint64_t,256> matches{};
+        std::uint64_t wild=0;
+        for(int j=0;j<m;++j){
+            const auto bit=std::uint64_t(1)<<j;
+            const auto c=static_cast<unsigned char>(pattern[j]);
+            if(c=='*')wild|=bit;
+            else matches[c]|=bit;
+        }
+        for(int c='a';c<='z';++c)matches[c]|=wild;
+        matches['*']=UINT64_MAX;
+        const auto accept=std::uint64_t(1)<<(m-1);
+        std::uint64_t state=0;
+        for(int i=0;i<n;++i){
+            state=((state<<1)|1)&matches[static_cast<unsigned char>(text[i])];
+            if(i>=m-1)result[i-m+1]=(state&accept)!=0;
         }
         return result;
     }
@@ -88,10 +99,11 @@ std::vector<bool> wildcard_pattern_matching(std::string_view text,std::string_vi
 英小文字と*。両側にある*が任意の1文字に一致する。返り値添字iは開始位置。
 パターンが空なら全境界が一致、テキストより長いなら空配列。
 0<|T|<=|S|の場合、|S|+|T|-1<=2^23、625|T|<998244353。codecfではatcoder/convolutionを追加。
+ワイルドカードがありパターン長64以下なら、64 bitのビット並列で照合する。
 
 使える関数一覧
 wildcard_pattern_matching(text,pattern); // vector<bool>: 開始位置ごとの一致判定
-                                         // 時間O((N+M)log(N+M+2))、領域O(N+M)
+                                         // 時間O((N+M)log(N+M+2))、パターン長64以下はO(N+M)、領域O(N+M)
 
 基本の関数
 auto match=wildcard_pattern_matching("a*ca","a*");

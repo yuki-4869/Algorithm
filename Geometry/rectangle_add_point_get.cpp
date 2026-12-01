@@ -3,6 +3,8 @@ class RectangleAddPointGet {
     vector<pll> points;
     vector<ll> xs;
     vector<int> x_index;
+    vector<size_t> rank_offset;
+    vector<int> y_length;
     vector<vector<ll>> ys;
     vector<atcoder::fenwick_tree<T>> tree;
 
@@ -26,6 +28,11 @@ public:
             if(xs.empty()||xs.back()!=x)xs.push_back(x);
             x_index.push_back(xs.size());
         }
+        rank_offset.resize(points.size()+1);
+        for(size_t i=0;i<points.size();++i){
+            rank_offset[i+1]=rank_offset[i]+std::popcount(static_cast<unsigned>(x_index[i]));
+        }
+        y_length.resize(rank_offset.back());
         vector<int> order(points.size()),buffer(points.size());
         iota(order.begin(),order.end(),0);
         constexpr uint64_t sign_bit=uint64_t(1)<<63;
@@ -47,9 +54,11 @@ public:
         ys.resize(xs.size()+1);
         for(int id:order){
             ll y=points[id].second;
+            auto position=rank_offset[id];
             for(int i=x_index[id];i>0;i-=i&-i){
                 auto& coordinates=ys[i];
                 if(coordinates.empty()||coordinates.back()!=y)coordinates.push_back(y);
+                y_length[position++]=static_cast<int>(coordinates.size());
             }
         }
         tree.reserve(ys.size());
@@ -71,12 +80,9 @@ public:
         auto it=lower_bound(points.begin(),points.end(),point);
         if(it==points.end()||*it!=point)std::abort();
         T result=T(0);
-        int i=x_index[it-points.begin()];
-        for(;i>0;i-=i&-i){
-            auto& coordinates=ys[i];
-            int length=upper_bound(coordinates.begin(),coordinates.end(),y)-coordinates.begin();
-            result+=tree[i].sum(0,length);
-        }
+        const auto id=it-points.begin();
+        auto position=rank_offset[id];
+        for(int i=x_index[id];i>0;i-=i&-i)result+=tree[i].sum(0,y_length[position++]);
         return result;
     }
 };
@@ -87,6 +93,7 @@ public:
 長方形は[left,right)×[bottom,top)。幅・高さ0の寄与は0。座標はlong long。
 重み型TはACLのFenwick木で使える符号付き整数型やmodintなど。
 整数では重みの符号反転と計算途中の和が型に収まるようにする。codecfでは<atcoder/fenwicktree>が必要。
+getのために、登録点ごとのFenwick木内の接頭辞の長さを前計算する。
 
 使える関数一覧
 RectangleAddPointGet<T> data(points); // vector<pll>の照会点を登録 O(P log(P+2))

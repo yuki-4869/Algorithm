@@ -82,6 +82,32 @@ private:
         return sub(rpre[k][n-l],mul(rpre[k][n-r],pw[k][r-l]));
     }
 
+    template<bool suffix>
+    int common_with(const StaticRollingHash& o,int l1,int r1,int l2,int r2) const {
+        int high=min(r1-l1,r2-l2);
+        if(this==&o&&(suffix?r1==r2:l1==l2))return high;
+        const int direct=min(high,8);
+        for(int i=0;i<direct;++i){
+            const int left=suffix?r1-1-i:l1+i;
+            const int right=suffix?r2-1-i:l2+i;
+            if(a[left]!=o.a[right])return i;
+        }
+        if(direct==high)return high;
+        const auto matches=[&](int length){
+            if constexpr(suffix)return hash(r1-length,r1)==o.hash(r2-length,r2);
+            else return hash(l1,l1+length)==o.hash(l2,l2+length);
+        };
+        if(matches(high))return high;
+        --high;
+        int low=direct;
+        while(low<high){
+            const int middle=std::midpoint(high,low);
+            if(matches(middle))low=middle;
+            else high=middle-1;
+        }
+        return low;
+    }
+
 public:
     StaticRollingHash()=default;
 
@@ -165,15 +191,7 @@ public:
     }
 
     int lcp_with(const StaticRollingHash& o,int l1,int r1,int l2,int r2) const {
-        int maximum=min(r1-l1,r2-l2);
-        if(maximum==0||a[l1]!=o.a[l2])return 0;
-        int ok=1;
-        while(ok<maximum){
-            const int m=std::midpoint(maximum,ok);
-            if(hash(l1,l1+m)==o.hash(l2,l2+m))ok=m;
-            else maximum=m-1;
-        }
-        return ok;
+        return common_with<false>(o,l1,r1,l2,r2);
     }
 
     int lcp(int l1,int r1,int l2,int r2) const {
@@ -181,15 +199,7 @@ public:
     }
 
     int lcs_with(const StaticRollingHash& o,int l1,int r1,int l2,int r2) const {
-        int maximum=min(r1-l1,r2-l2);
-        if(maximum==0||a[r1-1]!=o.a[r2-1])return 0;
-        int ok=1;
-        while(ok<maximum){
-            const int m=std::midpoint(maximum,ok);
-            if(hash(r1-m,r1)==o.hash(r2-m,r2))ok=m;
-            else maximum=m-1;
-        }
-        return ok;
+        return common_with<true>(o,l1,r1,l2,r2);
     }
 
     int lcs(int l1,int r1,int l2,int r2) const {
@@ -269,6 +279,7 @@ public:
 ハッシュ一致による判定には衝突の可能性がある。getは格納した整数値を返す。
 回文半径dは奇数中心なら[c-d,c+d+1)、偶数中心なら[c-d,c+d)。
 静的列用。構築後の点更新は不可。
+最長共通接頭辞・接尾辞は端の最大8要素と比較範囲全体を先に確認する。
 
 使える関数一覧
 StaticRollingHash rh(s) string sで構築 O(N)

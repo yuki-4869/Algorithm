@@ -2,12 +2,46 @@ struct PollardRho {
     using u64 = uint64_t;
     using u128 = __uint128_t;
 
+private:
+    struct Montgomery {
+        u64 mod, inverse, one, r2;
+
+        explicit Montgomery(u64 n):mod(n),inverse(n){
+            for(int i=0;i<5;++i)inverse*=2-n*inverse;
+            one=(u128(1)<<64)%n;
+            r2=u128(one)*one%n;
+        }
+
+        u64 multiply(u64 a,u64 b)const{
+            const u128 product=u128(a)*b;
+            const u64 q=u64(product)*inverse;
+            const u64 high=product>>64, correction=(u128(q)*mod)>>64;
+            return high<correction?high-correction+mod:high-correction;
+        }
+
+        u64 encode(u64 value)const{return multiply(value,r2);}
+
+        u64 power(u64 a,u64 n)const{
+            u64 value=one;
+            for(;n;n>>=1){
+                if(n&1)value=multiply(value,a);
+                a=multiply(a,a);
+            }
+            return value;
+        }
+    };
+
+public:
     static u64 mod_mul(u64 a, u64 b, u64 mod) {
         return (u128)a * b % mod;
     }
 
     static u64 mod_pow(u64 a, u64 n, u64 mod) {
         if (mod == 1) return 0;
+        if((mod&1)&&n>=32){
+            const Montgomery reducer(mod);
+            return reducer.multiply(reducer.power(reducer.encode(a<mod?a:a%mod),n),1);
+        }
         u64 ret = 1;
 
         while (n) {
@@ -42,6 +76,8 @@ struct PollardRho {
             s++;
         }
 
+        const Montgomery reducer(n);
+        const u64 minus_one=n-reducer.one;
         for (u64 a : {
             2ULL,
             325ULL,
@@ -51,20 +87,20 @@ struct PollardRho {
             9780504ULL,
             1795265022ULL
         }) {
-            if (a % n == 0) continue;
+            if(a>=n)a%=n;
+            if(a==0)continue;
 
-            u64 x = mod_pow(a % n, d, n);
-
-            if (x == 1 || x == n - 1) {
+            u64 x=reducer.power(reducer.encode(a),d);
+            if(x==reducer.one||x==minus_one){
                 continue;
             }
 
             bool composite = true;
 
             for (int r = 1; r < s; r++) {
-                x = mod_mul(x, x, n);
+                x=reducer.multiply(x,x);
 
-                if (x == n - 1) {
+                if(x==minus_one){
                     composite = false;
                     break;
                 }
@@ -89,13 +125,14 @@ struct PollardRho {
         );
 
         constexpr u64 batch = 128, max_block = u64{1} << 20;
+        const Montgomery reducer(n);
         while (true) {
-            const u64 c = uniform_int_distribution<u64>(1, n - 1)(rng);
+            const u64 c = reducer.encode(uniform_int_distribution<u64>(1, n - 1)(rng));
             const u64 threshold = n - c;
-            u64 y = uniform_int_distribution<u64>(0, n - 1)(rng);
+            u64 y = reducer.encode(uniform_int_distribution<u64>(0, n - 1)(rng));
             u64 x = 0, checkpoint = 0, divisor = 1;
             auto step = [&](u64 value) {
-                const u64 square = mod_mul(value, value, n);
+                const u64 square = reducer.multiply(value,value);
                 return square >= threshold ? square - threshold : square + c;
             };
             auto distance = [&x](u64 value) {
@@ -106,10 +143,10 @@ struct PollardRho {
                 for (u64 i = 0; i < block; ++i) y = step(y);
                 for (u64 k = 0; k < block && divisor == 1; k += batch) {
                     checkpoint = y;
-                    u64 product = 1;
+                    u64 product = reducer.one;
                     for (u64 i = 0; i < min(batch, block - k); ++i) {
                         y = step(y);
-                        product = mod_mul(product, distance(y), n);
+                        product = reducer.multiply(product,distance(y));
                     }
                     divisor = std::gcd(product, n);
                 }
@@ -180,6 +217,7 @@ is_primeは使用基底によりuint64_t全域で決定的。因数探索のPoll
 Brent法で軌道を進め、差の積をまとめてGCDを求める。
 素因数は重複込みの昇順、factorize_countは素因数と指数の昇順。
 mod_mulは__uint128_tを使用。mod_mul/mod_powの法は正。
+奇数法の素数判定・因数探索と指数32以上のmod_powにMontgomery乗算を使う。
 
 使える関数一覧
 PollardRho::is_prime(n);        // bool: 素数判定、固定個数の基底でO(log n)

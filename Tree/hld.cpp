@@ -194,17 +194,17 @@ struct HLD {
         do { if (!(0 <= a && a < n)) std::abort(); } while (false);
         do { if (!(0 <= b && b < n)) std::abort(); } while (false);
 
-        vector<pair<int, int>> result;
+        constexpr int capacity=2*std::numeric_limits<int>::digits+1;
+        struct Interval{int l,r;};
+        std::array<Interval,capacity> intervals;
+        int count=0;
 
         while (head[a] != head[b]) {
             if (depth[head[a]] < depth[head[b]]) {
                 swap(a, b);
             }
 
-            result.push_back({
-                in[head[a]],
-                in[a] + 1
-            });
+            intervals[count++]={in[head[a]],in[a]+1};
 
             a = parent[head[a]];
         }
@@ -217,9 +217,12 @@ struct HLD {
         int r = in[a] + 1;
 
         if (l < r) {
-            result.push_back({l, r});
+            intervals[count++]={l,r};
         }
 
+        vector<pair<int,int>> result;
+        result.reserve(count);
+        for(int i=0;i<count;++i)result.emplace_back(intervals[i].l,intervals[i].r);
         return result;
     }
 
@@ -288,6 +291,7 @@ HLD(N)を使う場合は、全辺をadd_edgeした後にbuild(root)を呼ぶ。
 pathは列挙順を保証せず、和/min/max/xorなど可換演算向け。
 path_orderedはa->b順で列挙し、reversed=trueの区間はr-1からlへ読む。
 返すパス区間数はO(log N)。非可換演算では向きも反映する。
+pathでは分解区間を一時配列に保持し、返り値vectorを1回だけ確保する。
 
 使える関数一覧
 HLD hld;                            // 空で構築 O(1)

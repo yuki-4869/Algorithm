@@ -52,9 +52,13 @@ public:
     }
     ll suffix_link(ll id)const{check_id(id);return max(-1,nodes_[id+2].link-2);}
     vl occurrence_counts()const{
-        const ll p=distinct_count();vl result(p);
-        for(ll i=0;i<p;++i)result[i]=nodes_[i+2].count;
-        for(ll i=p-1;i>=0;--i){const ll link=suffix_link(i);if(link>=0)result[link]+=result[i];}
+        const ll p=distinct_count();
+        vl result(p);
+        for(ll i=p;i--;){
+            const auto& node=nodes_[i+2];
+            result[i]+=node.count;
+            if(node.link>=2)result[node.link-2]+=result[i];
+        }
         return result;
     }
 };
@@ -69,6 +73,7 @@ first_occurrence(id)は最初の出現区間[l,r)。同じ回文の複数出現�
 occurrence_countsはID順の独立したvectorを返す。何度呼んでも状態を変えず、その後もpushできる。
 固定26文字の遷移表を各ノードに持つ。P=異なる回文数<=N、保持領域O(N)、遷移表だけで約104(P+2)byte。
 pushは償却O(1)だが1回の最悪時間はO(N)。全接頭辞でoccurrence_countsを呼ぶと合計O(N^2)になり得る。
+occurrence_countsは出現数の加算と接尾リンクへの伝播を1走査にまとめる。
 
 使える関数一覧
 PalindromicTree tree;                // 空状態を構築 O(1)
