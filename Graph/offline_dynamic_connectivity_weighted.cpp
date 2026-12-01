@@ -45,12 +45,38 @@ struct OfflineDynamicConnectivity {
     map<edge, int> cnt, appear;
     vector<long long> cur_ws;
     vector<int> ws_appear;
+private:
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
+public:
     OfflineDynamicConnectivity(int V, int Q, const vector<long long>& initial_ws)
         : uf(V, initial_ws), V(V), Q(Q) {
+        if(Q<0||Q>(1<<30)||initial_ws.size()!=static_cast<size_t>(V))std::abort();
         segsz = 1; while(segsz < Q) segsz <<= 1;
-        seg.resize(2 * segsz - 1); seg_ws.resize(2 * segsz - 1);
+        const size_t nodes=2*static_cast<size_t>(segsz)-1;
+        seg.resize(nodes);seg_ws.resize(nodes);
         cur_ws = initial_ws; ws_appear.assign(V, 0);
     }
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    explicit OfflineDynamicConnectivity(const std::vector<std::vector<Entry>>& adjacency,int times,const std::vector<long long>& initial_ws)
+        :OfflineDynamicConnectivity(adjacency_size_(adjacency.size()),times,initial_ws){
+        if(times==0)return;
+        for(int u=0;u<V;++u){
+            bool unmatched_loop=false;
+            for(const auto& entry:adjacency[u]){
+                long long v;
+                if constexpr(std::same_as<Entry,long long>)v=entry;
+                else v=entry.first;
+                if(v<0||v>=V)std::abort();
+                if(u<v||(u==v&&(unmatched_loop=!unmatched_loop)))insert(0,u,static_cast<int>(v));
+            }
+            if(unmatched_loop)std::abort();
+        }
+    }
+
     void insert(int idx, int s, int t) {
         auto e = minmax(s, t); if(cnt[e]++ == 0) appear[e] = idx;
     }
@@ -98,6 +124,9 @@ struct OfflineDynamicConnectivity {
 同じ辺の重複登録は避ける。成分和と重みの差分がlong longに収まること。
 連結判定のみのOfflineDynamicConnectivityと同名クラスなので同時に貼らない。
 
+graph/Graphの初期辺は両方向に登録し、呼び出し時に時刻0から有効にする。自己ループは2項目で1本。
+成分和に用いる頂点値をinitial_wsで渡す。Graphの辺重みは使わない。
+
 使える関数一覧
 OfflineDynamicConnectivity dc(N,Q,initial_weights); // 初期化
 dc.insert(t,u,v);                  // void: 辺の追加を登録
@@ -107,6 +136,8 @@ dc.build();                       // void: 有効期間を時間セグ木へ登�
 dc.run(callback);                 // void: 各時刻tでcallback(t)を呼ぶ
 dc.uf.find(u);                    // int: 現在時刻の代表元 O(log N)
 dc.uf.component_sum(u);           // ll: 現在時刻の連結成分和 O(log N)
+
+OfflineDynamicConnectivity dc(g,Q,initial_ws); // 初期辺を一括登録 O(V+Q+M log(M+2))
 
 基本の関数
 OfflineDynamicConnectivity dc(3,3,vl{1,2,4});

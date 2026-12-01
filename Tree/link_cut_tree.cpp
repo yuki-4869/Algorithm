@@ -83,6 +83,22 @@ class LinkCutTree{
             else{k-=left+1;x=nodes_[x].ch[1];}
         }
     }
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
+    template<class Entry>
+    void read_forest_(const std::vector<std::vector<Entry>>& adjacency){
+        const ll n=size();
+        if(adjacency.size()!=static_cast<std::size_t>(n))std::abort();
+        for(ll u=0;u<n;++u)for(const auto& entry:adjacency[u]){
+            long long v;
+            if constexpr(std::same_as<Entry,long long>)v=entry;
+            else v=entry.first;
+            if(v<0||v>=n||u==v)std::abort();
+            if(u<v&&!link(u,v))std::abort();
+        }
+    }
 public:
     LinkCutTree()=default;
     explicit LinkCutTree(ll n){
@@ -100,6 +116,15 @@ public:
         const int a=vertex_(u),b=vertex_(v);
         return find_root_(a)==find_root_(b);
     }
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    explicit LinkCutTree(const std::vector<std::vector<Entry>>& adjacency)
+        :LinkCutTree(adjacency_size_(adjacency.size())){read_forest_(adjacency);}
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    LinkCutTree(const std::vector<std::vector<Entry>>& adjacency,const std::vector<S>& values)
+        :LinkCutTree(values){read_forest_(adjacency);}
+
     bool link(ll u,ll v){
         const int a=vertex_(u),b=vertex_(v);
         if(expose_(a,b))return false;
@@ -189,6 +214,8 @@ prod/max_rightには連結な両端が必要。違反時はメッセージなし
 max_rightはg(e())=trueかつ接頭部分に対する単調性が必要。返り値は頂点番号でなく頂点数。
 LCTSum/Min/MaxのN構築はそれぞれ0/LLONG_MAX/LLONG_MIN。追加include不要。
 
+隣接リストは両方向に登録した無向の森。graph/Graphで初期辺を用意できる。Graphの辺重みは使わない。
+
 使える関数一覧
 LinkCutTree<S,op,e> lct;                  // 空の森 O(1)
 LinkCutTree<S,op,e> lct(N);               // N個の孤立頂点 O(N)
@@ -209,6 +236,9 @@ lct.set(v,x);                       // void: 頂点値を置換 償却O(log N)
 lct.get(v);                         // S: 頂点値のコピー 償却O(log N)
 lct.prod(u,v);                      // S: uからvへのパス積 償却O(log N)
 lct.max_right(u,v,g);               // ll: gを満たす最大接頭部分の頂点数 償却O(log N)
+
+LinkCutTree lct(g);                        // graph/Graphから構築 償却O(N+M log(N+2))
+LinkCutTree lct(g,values);                 // 同じ隣接リストとvector<S>の頂点値で構築
 
 基本の関数
 LCTSum lct(vector<ll>{1,2,3,4});

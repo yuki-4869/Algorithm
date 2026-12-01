@@ -33,7 +33,34 @@ struct OfflineDynamicConnectivity{
     vector<vector<Query>> qs;
     map<pair<ll,ll>,ll> open;
 
-    OfflineDynamicConnectivity(ll n,ll T):n(n),T(T),seg(4*T),qs(T){}
+private:
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
+public:
+    OfflineDynamicConnectivity(ll n,ll T):n(n),T(T){
+        if(n<0||T<0||T>LLONG_MAX/4)std::abort();
+        seg.resize(4*T);qs.resize(T);
+    }
+
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    explicit OfflineDynamicConnectivity(const std::vector<std::vector<Entry>>& adjacency,ll times)
+        :OfflineDynamicConnectivity(adjacency_size_(adjacency.size()),times){
+        if(times==0)return;
+        for(ll u=0;u<n;++u){
+            bool unmatched_loop=false;
+            for(const auto& entry:adjacency[u]){
+                long long v;
+                if constexpr(std::same_as<Entry,long long>)v=entry;
+                else v=entry.first;
+                if(v<0||v>=n)std::abort();
+                if(u<v||(u==v&&(unmatched_loop=!unmatched_loop)))add(0,u,v);
+            }
+            if(unmatched_loop)std::abort();
+        }
+    }
 
     pair<ll,ll> norm(ll u,ll v){
         if(u>v)swap(u,v);
@@ -114,6 +141,8 @@ struct OfflineDynamicConnectivity{
 全操作を登録してからsolveする。queryの返すIDで答え配列を参照する。
 内部はRollback UnionFindと時間セグ木。
 
+隣接リストは両方向に登録し、時刻0に辺を追加する。Graphの重みは使わない。自己ループは2項目で1本。
+
 使える関数一覧
 OfflineDynamicConnectivity dc(N,T); // 構築 O(N+T)
 dc.add(t,u,v);                     // void: 時刻tから辺を追加
@@ -121,6 +150,8 @@ dc.erase(t,u,v);                   // void: 時刻tで辺を削除
 dc.query(t,u,v);                   // ll: 連結判定を登録しIDを返す
 dc.solve();                        // vector<ll>: ID順の0/1回答 O(N+T+I log(T+1)log(N+1)+C log(N+1))
 Iは辺の有効区間数、Cはクエリ数。
+
+OfflineDynamicConnectivity dc(g,T); // graph/Graphの初期辺を時刻0に登録 O(T+N+M log(M+2))
 
 基本の関数
 OfflineDynamicConnectivity dc(3,3);

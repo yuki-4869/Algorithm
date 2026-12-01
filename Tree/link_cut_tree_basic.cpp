@@ -74,6 +74,22 @@ class LinkCutTreeBasic{
             else{k-=left+1;x=nodes_[x].ch[1];}
         }
     }
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
+    template<class Entry>
+    void read_forest_(const std::vector<std::vector<Entry>>& adjacency){
+        const ll n=size();
+        if(adjacency.size()!=static_cast<std::size_t>(n))std::abort();
+        for(ll u=0;u<n;++u)for(const auto& entry:adjacency[u]){
+            long long v;
+            if constexpr(std::same_as<Entry,long long>)v=entry;
+            else v=entry.first;
+            if(v<0||v>=n||u==v)std::abort();
+            if(u<v&&!link(u,v))std::abort();
+        }
+    }
 public:
     LinkCutTreeBasic()=default;
     explicit LinkCutTreeBasic(ll n){
@@ -85,6 +101,11 @@ public:
         const int a=vertex_(u),b=vertex_(v);
         return find_root_(a)==find_root_(b);
     }
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    explicit LinkCutTreeBasic(const std::vector<std::vector<Entry>>& adjacency)
+        :LinkCutTreeBasic(adjacency_size_(adjacency.size())){read_forest_(adjacency);}
+
     bool link(ll u,ll v){
         const int a=vertex_(u),b=vertex_(v);
         make_root_(a);
@@ -134,6 +155,8 @@ lca/parent/kth_ancestorは毎回rootを明示する。取得操作も内部の�
 部分木・成分の値の集計や更新、一般グラフの連結性、永続化には非対応。
 llは基本テンプレートの型。追加include・別ライブラリは不要。
 
+隣接リストは両方向に登録した無向の森。graph/Graphで初期辺を用意できる。Graphの辺重みは使わない。
+
 使える関数一覧
 LinkCutTreeBasic lct;                  // 空の森 O(1)
 LinkCutTreeBasic lct(N);               // N個の孤立頂点 O(N)
@@ -148,6 +171,8 @@ lct.jump(u,v,k);                    // ll: kthと同じ 償却O(log N)
 lct.lca(root,u,v);                  // ll: rootを根とするLCA、非連結なら-1 償却O(log N)
 lct.parent(root,v);                 // ll: rootを根とする親、根・非連結なら-1 償却O(log N)
 lct.kth_ancestor(root,v,k);          // ll: vのk個上の祖先、なければ-1 償却O(log N)
+
+LinkCutTreeBasic lct(g);                        // graph/Graphから構築 償却O(N+M log(N+2))
 
 基本の関数
 LinkCutTreeBasic lct(5);

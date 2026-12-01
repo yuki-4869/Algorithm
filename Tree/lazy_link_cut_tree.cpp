@@ -96,6 +96,22 @@ class LazyLinkCutTree{
             else{k-=left+1;x=nodes_[x].ch[1];}
         }
     }
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
+    template<class Entry>
+    void read_forest_(const std::vector<std::vector<Entry>>& adjacency){
+        const ll n=size();
+        if(adjacency.size()!=static_cast<std::size_t>(n))std::abort();
+        for(ll u=0;u<n;++u)for(const auto& entry:adjacency[u]){
+            long long v;
+            if constexpr(std::same_as<Entry,long long>)v=entry;
+            else v=entry.first;
+            if(v<0||v>=n||u==v)std::abort();
+            if(u<v&&!link(u,v))std::abort();
+        }
+    }
 public:
     LazyLinkCutTree()=default;
     explicit LazyLinkCutTree(ll n){
@@ -113,6 +129,15 @@ public:
         const int a=vertex_(u),b=vertex_(v);
         return find_root_(a)==find_root_(b);
     }
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    explicit LazyLinkCutTree(const std::vector<std::vector<Entry>>& adjacency)
+        :LazyLinkCutTree(adjacency_size_(adjacency.size())){read_forest_(adjacency);}
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    LazyLinkCutTree(const std::vector<std::vector<Entry>>& adjacency,const std::vector<S>& values)
+        :LazyLinkCutTree(values){read_forest_(adjacency);}
+
     bool link(ll u,ll v){
         const int a=vertex_(u),b=vertex_(v);
         make_root_(a);
@@ -208,10 +233,22 @@ class LCTAddSum:public LazyLinkCutTree<lct_lazy::Sum,lct_lazy::op,lct_lazy::e,ll
         for(ll x:v)result.push_back({x,1});
         return result;
     }
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
 public:
     LCTAddSum()=default;
     explicit LCTAddSum(ll n):Base(zeros_(n)){}
     explicit LCTAddSum(const vector<ll>&v):Base(convert_(v)){}
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    explicit LCTAddSum(const std::vector<std::vector<Entry>>& adjacency)
+        :Base(adjacency,zeros_(adjacency_size_(adjacency.size()))){}
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    LCTAddSum(const std::vector<std::vector<Entry>>& adjacency,const vector<ll>& values)
+        :Base(adjacency,convert_(values)){}
     void set(ll v,ll x){Base::set(v,{x,1});}
     ll get(ll v){return Base::get(v).sum;}
     ll prod(ll u,ll v){return Base::prod(u,v).sum;}
@@ -238,6 +275,8 @@ composition(f,g)は先にg、後にf。idは恒等写像。位置依存の更新
 LCTAddSumはllを直接扱い、N構築は全頂点0。内部のlenは1に保つ。
 LCTAssignMinはoptional<ll>の代入。nulloptは変更なし。N構築はLLONG_MAX。
 
+隣接リストは両方向に登録した無向の森。graph/Graphで初期辺を用意できる。Graphの辺重みは使わない。
+
 使える関数一覧
 LazyLinkCutTree<S,op,e,F,mapping,composition,id> lct;                  // 空の森 O(1)
 LazyLinkCutTree<S,op,e,F,mapping,composition,id> lct(N);               // N個の孤立頂点 O(N)
@@ -263,6 +302,10 @@ lct.apply(v,f);                     // void: 頂点vに写像fを適用 償却O(
 lct.apply(u,v,f);                   // void: パスの全頂点に写像fを適用 償却O(log N)
 LCTAddSumのset/get/prodはSの代わりにll、max_rightのgもllを受け取る。
 LCTAddSumのapplyはllの加算、LCTAssignMinのapplyはoptional<ll>の代入。
+
+LazyLinkCutTree lct(g);                        // graph/Graphから構築 償却O(N+M log(N+2))
+LazyLinkCutTree lct(g,values);                 // 同じ隣接リストとvector<S>の頂点値で構築
+LCTAddSum lct(g);                     // 初期頂点値0。lct(g,values)ならvector<ll>の頂点値
 
 基本の関数
 LCTAddSum lct(vector<ll>{1,2,3,4});

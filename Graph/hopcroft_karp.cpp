@@ -4,6 +4,10 @@ class HopcroftKarp{
     std::vector<std::vector<int>> graph_;
     std::vector<int> left_,right_;
     static int checked_size_(int n){if(n<0)std::abort();return n;}
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
     int layers_(std::vector<int>&dist,std::vector<int>&queue)const{
         std::fill(dist.begin(),dist.end(),-1);
         queue.clear();
@@ -49,10 +53,36 @@ class HopcroftKarp{
         }
         return false;
     }
+    template<class Entry>
+    void read_left_(const std::vector<std::vector<Entry>>& adjacency,int offset){
+        for(int u=0;u<n_left_;++u){
+            graph_[u].reserve(adjacency[u].size());
+            for(const auto& entry:adjacency[u]){
+                long long v;
+                if constexpr(std::same_as<Entry,long long>)v=entry;
+                else v=entry.first;
+                if(v<offset||v-offset>=n_right_)std::abort();
+                add_edge(u,static_cast<int>(v-offset));
+            }
+        }
+    }
 public:
     HopcroftKarp():HopcroftKarp(0,0){}
     HopcroftKarp(int n_left,int n_right)
         :n_left_(checked_size_(n_left)),n_right_(checked_size_(n_right)),graph_(n_left_),left_(n_left_,-1),right_(n_right_,-1){}
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    HopcroftKarp(const std::vector<std::vector<Entry>>& adjacency,int n_right)
+        :HopcroftKarp(adjacency_size_(adjacency.size()),n_right){
+        read_left_(adjacency,0);
+    }
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    HopcroftKarp(const std::vector<std::vector<Entry>>& adjacency,int n_left,int n_right)
+        :HopcroftKarp(n_left,n_right){
+        if(adjacency.size()!=static_cast<std::size_t>(n_left_)+n_right_)std::abort();
+        read_left_(adjacency,n_left_);
+    }
     HopcroftKarp(const HopcroftKarp&)=default;
     HopcroftKarp&operator=(const HopcroftKarp&)=default;
     HopcroftKarp(HopcroftKarp&&other)noexcept
@@ -154,6 +184,9 @@ max_matchingは追加分ではなく現在の最大対応数を返す。取得AP
 コピーは独立な複製O(N+M)。ムーブ元は空。代入には以前の領域の解放コストが加わる。
 負の頂点数・範囲外添字はNDEBUGでもメッセージなしで停止。基本テンプレート以外のincludeは不要。
 
+隣接リストはgraph/Graph。重みは使わない。
+hk(g,R)は左側L行と右側ローカル番号0..R-1。hk(g,L,R)は全L+R行、左側の行に全体番号L..L+R-1を記す。
+
 使える関数一覧
 HopcroftKarp hk;                      // 左右0頂点で構築 O(1)
 HopcroftKarp hk(NL,NR);               // 左右の頂点数を指定して構築 O(N)
@@ -165,6 +198,9 @@ int hk.mate_left(u);                 // 左uの相手の右番号、未対応な
 int hk.mate_right(v);                // 右vの相手の左番号、未対応なら-1 最大化後O(1)
 vector<pair<int,int>> hk.matching();  // 最大マッチングの(左,右)一覧 最大化後O(NL)
 pair<vector<int>,vector<int>> hk.min_vertex_cover(); // 最小頂点被覆の(左番号列,右番号列) 最大化後O(N+M)
+
+HopcroftKarp hk(g,R);               // 左側からの隣接リストを登録 O(L+R+M)
+HopcroftKarp hk(g,L,R);             // 全頂点の隣接リストから左側の行を登録 O(L+R+M)
 
 基本の関数
 HopcroftKarp hk(3,3);

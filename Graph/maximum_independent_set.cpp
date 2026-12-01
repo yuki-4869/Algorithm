@@ -52,13 +52,38 @@ std::vector<int> maximum_independent_set(int n, const std::vector<std::pair<int,
     return result;
 }
 
+template<class Entry>
+    requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+std::vector<int> maximum_independent_set(const std::vector<std::vector<Entry>>& adjacency){
+    if(adjacency.size()>static_cast<std::size_t>(INT_MAX))std::abort();
+    const int n=static_cast<int>(adjacency.size());
+    std::vector<std::pair<int,int>> edges;
+    for(int u=0;u<n;++u){
+        bool unmatched_loop=false;
+        for(const auto& entry:adjacency[u]){
+            long long v;
+            if constexpr(std::same_as<Entry,long long>)v=entry;
+            else v=entry.first;
+            if(v<0||v>=n)std::abort();
+            if(u<v||(u==v&&(unmatched_loop=!unmatched_loop)))edges.emplace_back(u,static_cast<int>(v));
+        }
+        if(unmatched_loop)std::abort();
+    }
+    return maximum_independent_set(n,edges);
+}
+
 /*
 細かい注意点
 無向グラフ。頂点番号は0-indexed、0<=N<=40。自己ループのある頂点は選ばない。重複辺は可。
 最大集合を1つ返す。頂点は昇順。
 
+隣接リスト版はgraph/Graph。無向辺は両方向に登録する。Graphの辺重みは使わない。
+自己ループは同じ行に2項目で1本。
+
 使える関数一覧
 maximum_independent_set(n,edges); // vector<int>: 最大独立集合 O(M+2^ceil(N/2)) 時間・O(N+2^ceil(N/2)) 領域
+
+maximum_independent_set(g); // graph/Graphから同じ操作。隣接リストの読み取りはO(N+M)
 
 基本の関数
 auto selected=maximum_independent_set(4,{{0,1},{1,2},{2,3}});

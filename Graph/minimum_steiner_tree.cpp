@@ -92,6 +92,26 @@ std::optional<SteinerTreeResult> minimum_steiner_tree(
     return result;
 }
 
+template<class Entry>
+    requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+std::optional<SteinerTreeResult> minimum_steiner_tree(const std::vector<std::vector<Entry>>& adjacency,std::vector<int> terminals){
+    if(adjacency.size()>static_cast<std::size_t>(INT_MAX))std::abort();
+    const int n=static_cast<int>(adjacency.size());
+    std::vector<std::tuple<int,int,long long>> edges;
+    for(int u=0;u<n;++u){
+        bool unmatched_loop=false;
+        for(const auto& entry:adjacency[u]){
+            long long v,weight;
+            if constexpr(std::same_as<Entry,long long>){v=entry;weight=1;}
+            else{v=entry.first;weight=entry.second;}
+            if(v<0||v>=n)std::abort();
+            if(u<v||(u==v&&(unmatched_loop=!unmatched_loop)))edges.emplace_back(u,static_cast<int>(v),weight);
+        }
+        if(unmatched_loop)std::abort();
+    }
+    return minimum_steiner_tree(n,edges,std::move(terminals));
+}
+
 /*
 細かい注意点
 0始まりの無向グラフ。辺は(a,b,非負重み)、順番が辺ID。Kは重複除外後の指定頂点数。
@@ -99,11 +119,18 @@ K<=20。計算量・領域はKに対し指数的なので、実際の使える�
 解の重みがLLONG_MAX以上、または指定頂点を結べない場合はnullopt。K<=1では重み0。
 codecfではatcoder/dsuを追加。
 
+隣接リスト版はgraph/Graph。無向辺は両方向に登録する。graphの辺の重みは1、Graphの重みを使用する。
+自己ループは同じ行に2項目で1本。
+
+隣接リスト版の辺番号はu<vの項目と各自己ループの先頭を頂点順・行内順に読んだ順番。
+
 使える関数一覧
 minimum_steiner_tree(n,edges,terminals); // optional<SteinerTreeResult>: 最小重みで指定頂点を結ぶ木
                                         // O(3^K N+2^K (N+M) log(N+M+2))、領域O(2^K N+M)
 result->weight;                         // long long: 最小重み
 result->edge_ids;                       // vector<int>: 採用した入力辺番号
+
+minimum_steiner_tree(g,terminals); // graph/Graphから同じ操作。隣接リストの読み取りはO(N+M)
 
 基本の関数
 auto result=minimum_steiner_tree(4,{{0,3,1},{1,3,1},{2,3,1},{0,1,9}}, {0,1,2});

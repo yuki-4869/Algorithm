@@ -29,6 +29,12 @@ struct Rerooting {
     vector<DP> subdp;
     vector<DP> answer;
 
+private:
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
+public:
     Rerooting(
         int n,
         DP identity,
@@ -43,6 +49,19 @@ struct Rerooting {
           lift(lift),
           add_vertex(add_vertex),
           graph(n) {}
+
+    Rerooting(const vector<vector<long long>>& adjacency,DP identity,Merge merge,
+              Lift lift,AddVertex add_vertex,const E& edge_value=E(1))
+        :Rerooting(adjacency_size_(adjacency.size()),identity,merge,lift,add_vertex){
+        load_graph(adjacency,[&](long long){return edge_value;});
+    }
+
+    Rerooting(const vector<vector<pair<long long,long long>>>& adjacency,DP identity,
+              Merge merge,Lift lift,AddVertex add_vertex)
+        requires std::constructible_from<E,long long>
+        :Rerooting(adjacency_size_(adjacency.size()),identity,merge,lift,add_vertex){
+        load_graph(adjacency,[](long long weight){return E(weight);});
+    }
 
     int add_edge(int a, int b, const E& data) {
         do { if (!(0 <= a && a < n)) std::abort(); } while (false);
@@ -182,6 +201,41 @@ struct Rerooting {
 
         return answer;
     }
+
+private:
+    template<class Entry,class Convert>
+    void load_graph(const vector<vector<Entry>>& adjacency,Convert convert){
+        if(n==0)return;
+        vector<int> tree_parent(n,-2),edge_id(n),work{0};
+        vector<long long> edge_weight(n);
+        tree_parent[0]=-1;
+        for(size_t i=0;i<work.size();++i){
+            const int u=work[i];
+            int reverse_count=0;
+            graph[u].reserve(adjacency[u].size());
+            for(const auto& entry:adjacency[u]){
+                long long v,weight;
+                if constexpr(std::same_as<Entry,long long>){v=entry;weight=1;}
+                else{v=entry.first;weight=entry.second;}
+                if(v<0||v>=n||u==v)std::abort();
+                int child;
+                if(v==tree_parent[u]){
+                    child=u;
+                    if(++reverse_count!=1||edge_weight[child]!=weight)std::abort();
+                }else{
+                    if(tree_parent[v]!=-2)std::abort();
+                    child=static_cast<int>(v);
+                    tree_parent[child]=u;
+                    edge_id[child]=edge_count++;
+                    edge_weight[child]=weight;
+                    work.push_back(child);
+                }
+                graph[u].push_back({static_cast<int>(v),edge_id[child],convert(weight)});
+            }
+            if(u!=0&&reverse_count!=1)std::abort();
+        }
+        if(work.size()!=adjacency.size())std::abort();
+    }
 };
 
 template<
@@ -213,6 +267,18 @@ auto make_rerooting(
     );
 }
 
+template<class DP,class E=long long,class Merge,class Lift,class AddVertex>
+auto make_rerooting(const vector<vector<long long>>& adjacency,DP identity,Merge merge,
+                    Lift lift,AddVertex add_vertex,const E& edge_value=E(1)){
+    return Rerooting<DP,E,Merge,Lift,AddVertex>(adjacency,identity,merge,lift,add_vertex,edge_value);
+}
+
+template<class DP,class E=long long,class Merge,class Lift,class AddVertex>
+auto make_rerooting(const vector<vector<pair<long long,long long>>>& adjacency,DP identity,
+                    Merge merge,Lift lift,AddVertex add_vertex){
+    return Rerooting<DP,E,Merge,Lift,AddVertex>(adjacency,identity,merge,lift,add_vertex);
+}
+
 /*
 細かい注意点
 0-indexed、連結な無向木。DP/Eと各演算は問題に合わせて指定する。
@@ -220,6 +286,9 @@ mergeは結合則を満たし、identityは単位元。liftはfrom側の情報�
 add_vertexは集約結果に頂点自身を反映する。各演算O(1)なら全体O(N)。
 再帰を使わない。build(root)のrootは内部計算用で、answer[v]は常にvを根とした答え。
 subdp[v]はbuildで指定した根に対する部分木側のDP。
+
+graph/Graphは連結な無向木で両方向に登録する。Graphの重みは両方向で一致させ、Eに変換する。
+graphでは各辺にedge_valueを使う。隣接リストの各行の順序を維持する。照会の前にbuildする。
 
 使える関数一覧
 make_rerooting<DP,E>(N,identity,merge,lift,add_vertex); // Rerootingを構築 O(N)
@@ -230,6 +299,11 @@ rr.subdp[v];           // DP: 内部の根に対する部分木側DP O(1)
 merge(a,b);            // DP: 複数方向を結合する利用者定義の演算
 lift(x,e,from,to);     // DP: 辺越しの変換を行う利用者定義の演算
 add_vertex(x,v);       // DP: 頂点vを加える利用者定義の演算
+
+make_rerooting<DP,E>(g,identity,merge,lift,add_vertex,edge_value=E(1)); // graphから辺登録 O(N)
+make_rerooting<DP,E>(G,identity,merge,lift,add_vertex); // Graphから辺登録 O(N)
+Rerooting<DP,E,Merge,Lift,AddVertex>(g,identity,merge,lift,add_vertex,edge_value=E(1)); // 同上
+Rerooting<DP,E,Merge,Lift,AddVertex>(G,identity,merge,lift,add_vertex); // 同上
 
 基本の関数
 auto rr = make_rerooting<ll,int>(3,0LL,

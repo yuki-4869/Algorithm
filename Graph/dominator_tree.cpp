@@ -76,14 +76,37 @@ std::vector<int> dominator_tree(const std::vector<std::vector<int>>& graph, int 
     return result;
 }
 
+template<class Entry>
+    requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+std::vector<int> dominator_tree(const std::vector<std::vector<Entry>>& adjacency,int root){
+    if(adjacency.size()>static_cast<std::size_t>(INT_MAX))std::abort();
+    const int n=static_cast<int>(adjacency.size());
+    std::vector<std::vector<int>> converted(n);
+    for(int u=0;u<n;++u){
+        converted[u].reserve(adjacency[u].size());
+        for(const auto& entry:adjacency[u]){
+            long long v;
+            if constexpr(std::same_as<Entry,long long>)v=entry;
+            else v=entry.first;
+            if(v<0||v>=n)std::abort();
+            converted[u].push_back(static_cast<int>(v));
+        }
+    }
+    return dominator_tree(converted,root);
+}
+
 /*
 細かい注意点
 有向グラフの0-indexed隣接リストを渡す。根は[0,N)、0<N<INT_MAX。自己ループ・多重辺可。
 全端点は[0,N)。根の返り値は根自身、根から未到達の頂点は-1。
 DFSと経路圧縮は反復処理で行う。
 
+基本テンプレートのgraph/Graphも渡せる。Graphの重みは使わず、有向辺として扱う。
+
 使える関数一覧
 dominator_tree(graph,root); // vector<int>: 直近支配頂点を頂点順に返す O((N+M) log(N+1)) 時間・O(N+M) 領域
+
+dominator_tree(g,root); // graph/Graphで同じ処理
 
 基本の関数
 std::vector<std::vector<int>> g={{1,2},{3},{3},{},{}};

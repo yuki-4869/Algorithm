@@ -7,6 +7,12 @@ struct LCA {
     vector<int> depth;
     vector<T> dist_root;
 
+private:
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
+public:
     LCA() : n(0), log(0) {}
 
     explicit LCA(int n)
@@ -18,6 +24,23 @@ struct LCA {
         while ((1LL << log) <= n) log++;
 
         parent.assign(log, vector<int>(n, -1));
+    }
+
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    explicit LCA(const std::vector<std::vector<Entry>>& adjacency,int root=0)
+        :LCA(adjacency_size_(adjacency.size())){
+        for(int u=0;u<n;++u){
+            graph[u].reserve(adjacency[u].size());
+            for(const auto& entry:adjacency[u]){
+                long long v,weight;
+                if constexpr(std::same_as<Entry,long long>){v=entry;weight=1;}
+                else{v=entry.first;weight=entry.second;}
+                if(v<0||v>=n)std::abort();
+                graph[u].emplace_back(static_cast<int>(v),static_cast<T>(weight));
+            }
+        }
+        if(n!=0)build(root);
     }
 
     void add_edge(int a, int b, T w = T{1}) {
@@ -148,6 +171,9 @@ private:
 dist_edgesは辺数、distは辺重みの総和。重みと中間演算がTに収まること。
 kth_ancestor/jumpで該当頂点がなければ-1。jumpのkは辺数で数える。
 
+隣接リストからも構築できる。graphは全辺の長さ1、Graphは{行き先,辺重み}。
+指定根から全頂点に届く無向木または親から子への木を渡す。辺重みと距離はTに収まること。
+
 使える関数一覧
 LCA<ll> lca(N);                                // N 頂点で初期化 O(N log N) 0-index
 
@@ -169,6 +195,8 @@ lca.is_ancestor(a,b);                          // a が b の祖先なら true O
 
 lca.depth[v];                                  // root から v までの辺数 O(1)
 lca.dist_root[v];                              // root から v までの重みの総和 O(1)
+
+LCA<T> lca(g,root=0);                         // graph/Graphから構築・前計算 O(N log(N+2))
 
 基本の関数
 LCA<ll> lca(3);

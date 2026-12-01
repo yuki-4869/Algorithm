@@ -42,13 +42,36 @@ std::vector<std::vector<int>> complement_components(int n, const std::vector<std
     return result;
 }
 
+template<class Entry>
+    requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+std::vector<std::vector<int>> complement_components(const std::vector<std::vector<Entry>>& adjacency){
+    if(adjacency.size()>static_cast<std::size_t>(INT_MAX))std::abort();
+    const int n=static_cast<int>(adjacency.size());
+    std::vector<std::pair<int,int>> edges;
+    for(int u=0;u<n;++u){
+        for(const auto& entry:adjacency[u]){
+            long long v;
+            if constexpr(std::same_as<Entry,long long>)v=entry;
+            else v=entry.first;
+            if(v<0||v>=n)std::abort();
+            if(u<v)edges.emplace_back(u,static_cast<int>(v));
+        }
+    }
+    return complement_components(n,edges);
+}
+
 /*
 細かい注意点
 頂点は0始まり。入力は元の無向グラフの辺。自己ループは無視し、多重辺も許す。
 補グラフを明示的に構築せず、未確定頂点を連結リストで管理する。
 
+隣接リスト版はgraph/Graph。無向辺は両方向に登録する。Graphの辺重みは使わない。
+自己ループは無視する。
+
 使える関数一覧
 complement_components(n,edges); // vector<vector<int>>: 補グラフの各連結成分 O(N+M) 時間・領域
+
+complement_components(g); // graph/Graphから同じ操作。隣接リストの読み取りはO(N+M)
 
 基本の関数
 auto components=complement_components(3,{{0,1},{0,2}});

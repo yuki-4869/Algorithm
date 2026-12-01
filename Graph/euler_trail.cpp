@@ -64,15 +64,40 @@ vector<ll> EulerTrail(ll n,vector<pair<ll,ll>> e,bool directed=false){
     return answer;
 }
 
+template<class Entry>
+    requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+std::vector<long long> EulerTrail(const std::vector<std::vector<Entry>>& adjacency,bool directed=false){
+    if(adjacency.size()>static_cast<std::size_t>(INT_MAX))std::abort();
+    const long long n=static_cast<long long>(adjacency.size());
+    std::vector<std::pair<long long,long long>> edges;
+    for(long long u=0;u<n;++u){
+        bool unmatched_loop=false;
+        for(const auto& entry:adjacency[u]){
+            long long v;
+            if constexpr(std::same_as<Entry,long long>)v=entry;
+            else v=entry.first;
+            if(v<0||v>=n)std::abort();
+            if(directed||u<v||(u==v&&(unmatched_loop=!unmatched_loop)))edges.emplace_back(u,v);
+        }
+        if(unmatched_loop)std::abort();
+    }
+    return EulerTrail(n,std::move(edges),directed);
+}
+
 /*
 細かい注意点
 0-indexed、N>=1。辺はvector<pair<ll,ll>>。多重辺・自己ループにも対応。
 全辺をちょうど1回通る頂点列を返す。存在しない場合は空配列。
 有向/無向のオイラー閉路も同じ関数で得られる。
 
+隣接リスト版はgraph/Graph。無向辺は両方向に登録する。Graphの辺重みは使わない。
+自己ループは同じ行に2項目で1本。 directed=trueでは各隣接項目を有向辺1本とする。
+
 使える関数一覧
 EulerTrail(N,edges);       // vector<ll>: 無向オイラー路 O(N+M)
 EulerTrail(N,edges,true);  // vector<ll>: 有向オイラー路 O(N+M)
+
+EulerTrail(g,directed=false); // graph/Graphから同じ操作。隣接リストの読み取りはO(N+M)
 
 基本の関数
 vector<pair<ll,ll>> edges={{0,1},{1,2},{2,0}};

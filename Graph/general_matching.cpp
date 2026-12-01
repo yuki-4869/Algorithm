@@ -99,6 +99,26 @@ GeneralMatchingResult general_matching(ll n,const vp& edges){
     return result;
 }
 
+template<class Entry>
+    requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+GeneralMatchingResult general_matching(const std::vector<std::vector<Entry>>& adjacency){
+    if(adjacency.size()>static_cast<std::size_t>(INT_MAX))std::abort();
+    const long long n=static_cast<long long>(adjacency.size());
+    std::vector<std::pair<long long,long long>> edges;
+    for(long long u=0;u<n;++u){
+        bool unmatched_loop=false;
+        for(const auto& entry:adjacency[u]){
+            long long v;
+            if constexpr(std::same_as<Entry,long long>)v=entry;
+            else v=entry.first;
+            if(v<0||v>=n)std::abort();
+            if(u<v||(u==v&&(unmatched_loop=!unmatched_loop)))edges.emplace_back(u,v);
+        }
+        if(unmatched_loop)std::abort();
+    }
+    return general_matching(n,edges);
+}
+
 /*
 細かい注意点
 ll,vl,vpは基本テンプレートの型。追加include・ACL・他の個別ライブラリへの依存は不要。
@@ -115,11 +135,18 @@ mate[v]は相手の頂点番号、未対応なら-1。mate[mate[v]]=vで、自�
 負のN・Nの上限超過・範囲外の端点はNDEBUGでもメッセージなしで停止する。
 必要なメモリを確保できることが前提。返り値は入力と独立した値で、書換後の整合性は自動では保たない。
 
+隣接リスト版はgraph/Graph。無向辺は両方向に登録する。Graphの辺重みは使わない。
+自己ループは同じ行に2項目で1本。
+
+隣接リスト版の辺番号はu<vの項目と各自己ループの先頭を頂点順・行内順に読んだ順番。
+
 使える関数一覧
 GeneralMatchingResult general_matching(ll n,const vp& edges); // 最大マッチングを復元 O(N^3+M)時間・追加O(N+M)領域
 result.cardinality; // ll: 最大マッチングの辺数K O(1)
 result.mate;        // vl: 長さNの対応相手、未対応-1 1要素取得O(1)、全走査O(N)
 result.edge_ids;    // vl: 長さKの採用辺番号、昇順 1要素取得O(1)、全走査O(K)
+
+general_matching(g); // graph/Graphから同じ操作。隣接リストの読み取りはO(N+M)
 
 基本の関数
 vp edges={{0,1},{1,2},{2,0},{2,3}};

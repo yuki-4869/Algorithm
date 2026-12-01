@@ -273,11 +273,32 @@ class dynamic_connectivity {
     int n_vertices;
 
 public:
+private:
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
+public:
     dynamic_connectivity(int n) : n_vertices(n) {
         ett.emplace_back(n);
         edges.emplace_back(n);
         for (int i = 0; i < n; i++) {
             ett[0].update(i, T());
+        }
+    }
+
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    explicit dynamic_connectivity(const std::vector<std::vector<Entry>>& adjacency)
+        :dynamic_connectivity(adjacency_size_(adjacency.size())){
+        for(int u=0;u<n_vertices;++u){
+            for(const auto& entry:adjacency[u]){
+                long long v;
+                if constexpr(std::same_as<Entry,long long>)v=entry;
+                else v=entry.first;
+                if(v<0||v>=n_vertices)std::abort();
+                if(u<v)link(u,static_cast<int>(v));
+            }
         }
     }
 
@@ -382,6 +403,8 @@ Euler Tour Treeと多段階の再接続探索を用いる。辺更新は償却O(
 頂点値・集約値はlong longに収まること。ノード所有権を共有するコピーをしない。
 C++20以降を使用する。
 
+隣接リストで初期辺を登録できる。graph/Graphの無向単純グラフを両方向に登録し、辺重みは使わない。
+
 使える関数一覧
 dynamic_connectivity<Sum> dc(n); // 頂点値0のn頂点で構築
 dc.link(u,v);                   // bool: 辺追加、森の辺として追加されたか
@@ -391,6 +414,8 @@ dc.size(u);                     // int: uの成分の頂点数
 dc.update(u,x);                 // void: 頂点値をxに代入
 dc.get_val(u);                  // ll: 頂点値
 dc.get_sum(u);                  // ll: 成分和
+
+dynamic_connectivity<T> dc(g);  // 初期辺を含めて構築 償却O(N+M log(N+2))
 
 基本の関数
 dynamic_connectivity<Sum> dc(3);

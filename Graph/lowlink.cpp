@@ -20,11 +20,35 @@ struct LowLink {
 
     int components;
 
+private:
+    static int adjacency_size_(std::size_t size){
+        if(size>static_cast<std::size_t>(INT_MAX))std::abort();
+        return static_cast<int>(size);
+    }
+public:
     LowLink() : n(0) {}
 
     explicit LowLink(int n)
         : n(n),
           graph(n) {}
+
+    template<class Entry>
+        requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+    explicit LowLink(const std::vector<std::vector<Entry>>& adjacency)
+        :LowLink(adjacency_size_(adjacency.size())){
+        for(int u=0;u<n;++u){
+            bool unmatched_loop=false;
+            for(const auto& entry:adjacency[u]){
+                long long v;
+                if constexpr(std::same_as<Entry,long long>)v=entry;
+                else v=entry.first;
+                if(v<0||v>=n)std::abort();
+                if(u<v||(u==v&&(unmatched_loop=!unmatched_loop)))add_edge(u,static_cast<int>(v));
+            }
+            if(unmatched_loop)std::abort();
+        }
+        build();
+    }
 
     int add_edge(int a, int b) {
         do { if (!(0 <= a && a < n)) std::abort(); } while (false);
@@ -176,6 +200,9 @@ struct LowLink {
 全辺をadd_edgeしてからbuildし、その後に結果を参照する。
 頂点番号と辺番号を混同しない。橋の判定はadd_edgeの返す辺番号を使う。
 
+隣接リストでは同じ無向辺を両方向に登録する。自己ループ1本は同じ行に2項目。Graphの重みは使わない。
+隣接リスト版の辺番号はu<vの項目と各自己ループの先頭を、頂点昇順・行内順に読んだ順番。
+
 使える関数一覧
 LowLink lowlink(N);                            // N 頂点で初期化 O(N)
 
@@ -202,6 +229,8 @@ lowlink.dfs_edges;                             // 全ての DFS 木の辺 {親,�
 lowlink.dfs_edge_ids;                          // 全ての DFS 木の辺番号を vl で取得
 
 lowlink.edges[id];                             // 辺 id の両端 {a,b} O(1)
+
+LowLink lowlink(g);                            // graph/Graphで辺を登録してbuildまで実行 O(N+M)
 
 基本の関数
 LowLink lowlink(3);

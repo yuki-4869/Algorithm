@@ -37,14 +37,37 @@ void enumerate_triangles(int n, const std::vector<std::pair<int,int>>& edges, F&
     }
 }
 
+template<class Entry,class F>
+    requires (std::same_as<Entry,long long>||std::same_as<Entry,std::pair<long long,long long>>)
+void enumerate_triangles(const std::vector<std::vector<Entry>>& adjacency,F&& visit){
+    if(adjacency.size()>static_cast<std::size_t>(INT_MAX))std::abort();
+    const int n=static_cast<int>(adjacency.size());
+    std::vector<std::pair<int,int>> edges;
+    for(int u=0;u<n;++u){
+        for(const auto& entry:adjacency[u]){
+            long long v;
+            if constexpr(std::same_as<Entry,long long>)v=entry;
+            else v=entry.first;
+            if(v<0||v>=n)std::abort();
+            if(u<v)edges.emplace_back(u,static_cast<int>(v));
+        }
+    }
+    return enumerate_triangles(n,edges,std::forward<F>(visit));
+}
+
 /*
 細かい注意点
 0始まりの単純無向グラフ。各辺を1回だけ登録する。三角形内の順序は次数・頂点番号の昇順。
 列挙全体の順序には依存しないこと。入力の辺を列挙中に変更しない。
 
+隣接リスト版はgraph/Graph。無向辺は両方向に登録する。Graphの辺重みは使わない。
+自己ループは無視する。
+
 使える関数一覧
 enumerate_triangles(n,edges,visit); // void: 全三角形でvisit(u,v,w)を1回呼ぶ
                                   // 時間O(N+M sqrt(M+1))+コールバック、領域O(N+M)
+
+enumerate_triangles(g,visit); // graph/Graphから同じ操作。隣接リストの読み取りはO(N+M)
 
 基本の関数
 int triangles=0;
