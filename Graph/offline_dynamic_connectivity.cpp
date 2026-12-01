@@ -79,8 +79,30 @@ struct OfflineDynamicConnectivity{
     vector<ll> solve(){
         for(auto [e,l]:open)addseg(1,0,T,l,T,e);
         vector<ll> ans(qcnt);
+        if(qcnt==0)return ans;
         RUF uf(n);
-        dfs(1,0,T,uf,ans);
+        if(qcnt>=T/4){
+            dfs(1,0,T,uf,ans);
+            return ans;
+        }
+        vl times;
+        times.reserve(qcnt);
+        for(ll t=0;t<T;++t)if(!qs[t].empty())times.push_back(t);
+        auto visit=[&](auto&& self,ll k,ll l,ll r,auto first,auto last)->void{
+            if(first==last)return;
+            const ll saved=uf.snapshot();
+            for(auto [u,v]:seg[k])uf.unite(u,v);
+            if(r-l==1){
+                for(const auto& q:qs[l])ans[q.id]=uf.same(q.u,q.v);
+            }else{
+                const ll middle=l+(r-l)/2;
+                const auto split=std::lower_bound(first,last,middle);
+                self(self,2*k,l,middle,first,split);
+                self(self,2*k+1,middle,r,split,last);
+            }
+            uf.rollback(saved);
+        };
+        visit(visit,1,0,T,times.cbegin(),times.cend());
         return ans;
     }
 };
@@ -97,7 +119,8 @@ OfflineDynamicConnectivity dc(N,T); // 構築 O(N+T)
 dc.add(t,u,v);                     // void: 時刻tから辺を追加
 dc.erase(t,u,v);                   // void: 時刻tで辺を削除
 dc.query(t,u,v);                   // ll: 連結判定を登録しIDを返す
-dc.solve();                        // vector<ll>: ID順の0/1回答 O((T+Q log T)log N)
+dc.solve();                        // vector<ll>: ID順の0/1回答 O(N+T+I log(T+1)log(N+1)+C log(N+1))
+Iは辺の有効区間数、Cはクエリ数。
 
 基本の関数
 OfflineDynamicConnectivity dc(3,3);

@@ -12,27 +12,36 @@ HungarianResult hungarian(const vvl&cost){
     for(const auto&row:cost)if(row.size()!=cost[0].size())std::abort();
     vector<LL> u(n+1),v(m+1);
     vl matched(m+1),previous(m+1);
+    vector<LL> slack(m+1);
+    vl visited(m+1);
+    vector<pair<ll,LL>> entered;
+    entered.reserve(n);
     for(ll i=1;i<=n;++i){
         matched[0]=i;
         ll column=0;
-        vector<LL> slack(m+1);
-        vector<char> used(m+1);
+        LL shift=0;
+        entered.clear();
         do{
-            used[column]=true;
+            visited[column]=i;
+            entered.emplace_back(column,shift);
             const ll row=matched[column];
+            const auto& costs=cost[row-1];
+            const LL offset=shift-u[row];
             ll next=0;
-            LL delta=0;
-            for(ll j=1;j<=m;++j)if(!used[j]){
-                const LL reduced=LL(cost[row-1][j-1])-u[row]-v[j];
+            LL minimum=0;
+            for(ll j=1;j<=m;++j)if(visited[j]!=i){
+                const LL reduced=LL(costs[j-1])+offset-v[j];
                 if(column==0||reduced<slack[j]){slack[j]=reduced;previous[j]=column;}
-                if(next==0||slack[j]<delta){delta=slack[j];next=j;}
+                if(next==0||slack[j]<minimum){minimum=slack[j];next=j;}
             }
-            for(ll j=0;j<=m;++j){
-                if(used[j]){u[matched[j]]+=delta;v[j]-=delta;}
-                else slack[j]-=delta;
-            }
+            shift=minimum;
             column=next;
         }while(matched[column]!=0);
+        for(auto [j,at]:entered){
+            const LL delta=shift-at;
+            u[matched[j]]+=delta;
+            v[j]-=delta;
+        }
         do{
             const ll next=previous[column];
             matched[column]=matched[next];

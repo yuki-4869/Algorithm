@@ -75,7 +75,16 @@ GeneralMatchingResult general_matching(ll n,const vp& edges){
         }
         return false;
     };
-    for(int v=0;v<N;++v)if(match[(size_t)v]==-1 && !g[(size_t)v].empty())augment(v);
+    int pairs=0;
+    for(int v=0;v<N;++v)if(match[v]==-1){
+        for(int u:g[v])if(match[u]==-1){
+            match[v]=u;match[u]=v;
+            ++pairs;
+            break;
+        }
+    }
+    for(int v=0;v<N&&pairs<N/2;++v)
+        if(match[v]==-1&&!g[v].empty()&&augment(v))++pairs;
     GeneralMatchingResult result;
     result.mate.assign(match.begin(),match.end());
     vector<char> emitted((size_t)N);

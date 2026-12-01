@@ -1,7 +1,6 @@
 template<class S,S(*op)(S,S),S(*e)()>
 class DisjointSparseTable{
     int n_=0;
-    std::vector<S> values_;
     std::vector<std::vector<S>> table_;
 public:
     DisjointSparseTable()=default;
@@ -9,30 +8,36 @@ public:
     void build(const std::vector<S>&a){
         if(a.size()>static_cast<std::size_t>(std::numeric_limits<int>::max()))std::abort();
         n_=static_cast<int>(a.size());
-        values_=a;
-        const int levels=n_<=1?0:std::bit_width(static_cast<unsigned>(n_-1));
-        table_.assign(levels,a);
-        const std::size_t n=a.size();
-        for(int k=0;k<levels;++k){
-            const std::size_t half=std::size_t{1}<<k;
-            for(std::size_t left=0;left<n;left+=2*half){
-                const std::size_t mid=std::min(left+half,n),right=std::min(left+2*half,n);
-                for(std::size_t i=mid-1;i>left;--i)table_[k][i-1]=op(values_[i-1],table_[k][i]);
-                for(std::size_t i=mid+1;i<right;++i)table_[k][i]=op(table_[k][i-1],values_[i]);
+        if(n_==0){table_.clear();return;}
+        const int levels=std::max(1,std::bit_width(static_cast<unsigned>(n_-1)));
+        table_.resize(levels);
+        table_.front()=a;
+        const auto& values=table_.front();
+        const std::size_t n=values.size();
+        for(int k=1;k<levels;++k){
+            const std::size_t half=std::size_t{1}<<k,span=2*half;
+            const std::size_t tail=n%span,used=tail<=half?n-tail:n;
+            auto& row=table_[k];
+            row.assign(values.begin(),values.begin()+used);
+            for(std::size_t left=0;left<used;left+=span){
+                const std::size_t mid=left+half,right=std::min(left+span,used);
+                for(std::size_t i=mid-1;i>left;--i)row[i-1]=op(values[i-1],row[i]);
+                for(std::size_t i=mid+1;i<right;++i)row[i]=op(row[i-1],values[i]);
             }
         }
     }
     int size()const{return n_;}
     S get(int i)const{
         if(i<0||i>=n_)std::abort();
-        return values_[i];
+        return table_.front()[i];
     }
     S prod(int l,int r)const{
         if(l<0||l>r||r>n_)std::abort();
         if(l==r)return e();
-        if(r-l==1)return values_[l];
-        const int k=std::bit_width(static_cast<unsigned>(l)^static_cast<unsigned>(r-1))-1;
-        return op(table_[k][l],table_[k][r-1]);
+        if(--r==l)return table_.front()[l];
+        const int k=std::bit_width(static_cast<unsigned>(l^r))-1;
+        const auto& row=table_[k];
+        return op(row[l],row[r]);
     }
     S all_prod()const{return prod(0,n_);}
 };

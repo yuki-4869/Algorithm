@@ -13,32 +13,32 @@ public:
     }
 
     int leader(Version v, int x) const {
-        if (x < 0 || x >= n_) std::abort();
-        int parent;
-        while ((parent = get(v.root_,x)) >= 0) x = parent;
-        return x;
+        return component(v,x).first;
     }
 
-    int size(Version v, int x) const { return -get(v.root_,leader(v,x)); }
+    int size(Version v, int x) const { return component(v,x).second; }
     bool same(Version v, int x, int y) const { return leader(v,x) == leader(v,y); }
 
     Version merge(Version v, int a, int b) {
-        a = leader(v,a);
-        b = leader(v,b);
-        if (a == b) return v;
-        int size_a = -get(v.root_,a), size_b = -get(v.root_,b);
-        if (size_a < size_b) {
-            std::swap(a,b);
-            std::swap(size_a,size_b);
-        }
-        int root = set(v.root_,0,n_,a,-size_a-size_b);
-        return Version(set(root,0,n_,b,a));
+        auto [u,size_u]=component(v,a);
+        auto [w,size_w]=component(v,b);
+        if(u==w)return v;
+        if(size_u<size_w)std::swap(u,w);
+        const int value=-size_u-size_w;
+        return Version(u<w?set_pair(v.root_,0,n_,u,value,w,u):set_pair(v.root_,0,n_,w,u,u,value));
     }
 
 private:
     struct Node { int left = 0, right = 0; };
     int n_;
     std::vector<Node> nodes_{Node{}};
+
+    std::pair<int,int> component(Version v,int x)const{
+        if(x<0||x>=n_)std::abort();
+        int parent;
+        while((parent=get(v.root_,x))>=0)x=parent;
+        return {x,-parent};
+    }
 
     int get(int node, int index) const {
         int lo = 0, hi = n_;
@@ -55,17 +55,34 @@ private:
         return node == 0 ? -1 : nodes_[node].left;
     }
 
-    int set(int node, int lo, int hi, int index, int value) {
+    int append(Node node){
         if (nodes_.size() == static_cast<std::size_t>(INT_MAX)) std::abort();
         const int copy = static_cast<int>(nodes_.size());
-        nodes_.push_back(nodes_[node]);
-        if (hi-lo == 1) nodes_[copy].left = value;
+        nodes_.push_back(node);
+        return copy;
+    }
+
+    int set(int node, int lo, int hi, int index, int value) {
+        Node copy=nodes_[node];
+        if (hi-lo == 1) copy.left = value;
         else {
             const int mid = lo+(hi-lo)/2;
-            if (index < mid) nodes_[copy].left = set(nodes_[copy].left,lo,mid,index,value);
-            else nodes_[copy].right = set(nodes_[copy].right,mid,hi,index,value);
+            if (index < mid) copy.left = set(copy.left,lo,mid,index,value);
+            else copy.right = set(copy.right,mid,hi,index,value);
         }
-        return copy;
+        return append(copy);
+    }
+
+    int set_pair(int node,int lo,int hi,int a,int x,int b,int y){
+        Node copy=nodes_[node];
+        const int mid=lo+(hi-lo)/2;
+        if(b<mid)copy.left=set_pair(copy.left,lo,mid,a,x,b,y);
+        else if(a>=mid)copy.right=set_pair(copy.right,mid,hi,a,x,b,y);
+        else{
+            copy.left=set(copy.left,lo,mid,a,x);
+            copy.right=set(copy.right,mid,hi,b,y);
+        }
+        return append(copy);
     }
 };
 

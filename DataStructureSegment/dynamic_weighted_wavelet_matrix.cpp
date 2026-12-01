@@ -125,6 +125,7 @@ class DynamicWeightedWaveletMatrix {
             for (int x : ord) pull(x);
         }
 
+        template<bool Zero,bool Total>
         Agg prefix(int k) const {
             Agg ret;
             int x = root;
@@ -133,12 +134,12 @@ class DynamicWeightedWaveletMatrix {
                 if (k <= ls) { x = tr[x].l; continue; }
 
                 ret.ones += ones(tr[x].l);
-                ret.sum0 += sum0(tr[x].l);
-                ret.sum += sum(tr[x].l);
+                if constexpr(Zero)ret.sum0+=sum0(tr[x].l);
+                if constexpr(Total)ret.sum+=sum(tr[x].l);
 
                 ret.ones += tr[x].bit;
-                if (!tr[x].bit) ret.sum0 += tr[x].val;
-                ret.sum += tr[x].val;
+                if constexpr(Zero)if(!tr[x].bit)ret.sum0+=tr[x].val;
+                if constexpr(Total)ret.sum+=tr[x].val;
 
                 k -= ls + 1;
                 if (!k) break;
@@ -147,16 +148,16 @@ class DynamicWeightedWaveletMatrix {
             return ret;
         }
 
-        int rank1(int p) const { return prefix(p).ones; }
+        int rank1(int p) const { return prefix<false,false>(p).ones; }
         int zeros() const { return size(root) - ones(root); }
 
         Val range_sum0(int l, int r) const {
-            auto a = prefix(l), b = prefix(r);
+            auto a=prefix<true,false>(l),b=prefix<true,false>(r);
             return b.sum0 - a.sum0;
         }
 
         Val range_sum(int l, int r) const {
-            auto a = prefix(l), b = prefix(r);
+            auto a=prefix<false,true>(l),b=prefix<false,true>(r);
             return b.sum - a.sum;
         }
 
@@ -172,15 +173,20 @@ class DynamicWeightedWaveletMatrix {
             return false;
         }
 
-        void set_val_impl(int x, int p, Val val) {
+        int set_val_impl(int x, int p, Val val) {
             int ls = size(tr[x].l);
-            if (p < ls) set_val_impl(tr[x].l, p, val);
-            else if (p == ls) tr[x].val = val;
-            else set_val_impl(tr[x].r, p - ls - 1, val);
+            int before;
+            if(p<ls)before=set_val_impl(tr[x].l,p,val);
+            else{
+                before=ones(tr[x].l);
+                if(p==ls)tr[x].val=val;
+                else before+=tr[x].bit+set_val_impl(tr[x].r,p-ls-1,val);
+            }
             pull(x);
+            return before;
         }
 
-        void set_val(int p, Val val) { set_val_impl(root, p, val); }
+        int set_val(int p, Val val) { return set_val_impl(root,p,val); }
 
         void insert(int p, bool bit, Val val) {
             int a, b;
@@ -248,9 +254,8 @@ class DynamicWeightedWaveletMatrix {
         int p = pos;
         for (int lv = 0; lv < lg; lv++) {
             int b = (rank >> (lg - 1 - lv)) & 1;
-            int o = mat[lv].rank1(p), z = p - o, ztot = mat[lv].zeros();
+            int o = mat[lv].set_val(p,val), z = p - o, ztot = mat[lv].zeros();
             int np = b ? ztot + o : z;
-            mat[lv].set_val(p, val);
             p = np;
         }
         leaf.set_val(p, val);
@@ -282,14 +287,16 @@ class DynamicWeightedWaveletMatrix {
         Val ret{};
         for (int lv = 0; lv < lg; lv++) {
             int b = (upper >> (lg - 1 - lv)) & 1;
-            int l1 = mat[lv].rank1(l), r1 = mat[lv].rank1(r);
-            int l0 = l - l1, r0 = r - r1;
-
             if (b) {
-                ret += mat[lv].range_sum0(l, r);
-                l = mat[lv].zeros() + l1;
-                r = mat[lv].zeros() + r1;
-            } else l = l0, r = r0;
+                const auto a=mat[lv].template prefix<true,false>(l);
+                const auto c=mat[lv].template prefix<true,false>(r);
+                ret+=c.sum0-a.sum0;
+                l=mat[lv].zeros()+a.ones;
+                r=mat[lv].zeros()+c.ones;
+            }else{
+                l-=mat[lv].rank1(l);
+                r-=mat[lv].rank1(r);
+            }
         }
         return ret;
     }
@@ -527,9 +534,10 @@ public:
         int rank = 0;
 
         for (int lv = 0; lv < lg; lv++) {
-            int l1 = mat[lv].rank1(l), r1 = mat[lv].rank1(r);
-            int l0 = l - l1, r0 = r - r1;
-            Val s = mat[lv].range_sum0(l, r);
+            const auto a=mat[lv].template prefix<true,false>(l);
+            const auto c=mat[lv].template prefix<true,false>(r);
+            const int l1=a.ones,r1=c.ones,l0=l-l1,r0=r-r1;
+            const Val s=c.sum0-a.sum0;
 
             if (s >= k) l = l0, r = r0;
             else {

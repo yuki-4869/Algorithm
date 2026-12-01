@@ -60,6 +60,75 @@ inline void radix(
     }
 }
 
+template<bool SkipEmpty>
+void bucket_search(
+    const std::vector<std::vector<std::pair<int,int>>>& edges, std::span<const int> starts,
+    int max_edge, BoundedShortestPaths& result
+) {
+    const int n=int(edges.size());
+    const std::size_t bucket_count = std::size_t(max_edge) + 1;
+    std::vector<std::vector<int>> buckets(bucket_count);
+    std::array<std::uint64_t, SkipEmpty ? 64 : 0> nonempty{};
+    std::uint64_t occupied=0;
+    auto push=[&](std::size_t index,int vertex){
+        if constexpr(SkipEmpty)if(buckets[index].empty()){
+            nonempty[index/64]|=std::uint64_t(1)<<(index%64);
+            occupied|=std::uint64_t(1)<<(index/64);
+        }
+        buckets[index].push_back(vertex);
+    };
+    std::size_t remaining = 0, slot = 0;
+    long long current = 0;
+    for (int source : starts) {
+        if (source < 0 || source >= n) std::abort();
+        if (result.distance[source] == 0) continue;
+        result.distance[source] = 0;
+        push(0,source);
+        ++remaining;
+    }
+    while (remaining != 0) {
+        if (buckets[slot].empty()) {
+            if constexpr(SkipEmpty){
+                const auto group=slot/64;
+                const auto within=nonempty[group]&(UINT64_MAX<<(slot%64));
+                std::size_t next;
+                if(within)next=64*group+std::countr_zero(within);
+                else{
+                    const auto after=(occupied>>group)>>1;
+                    const auto chosen=after?group+1+std::countr_zero(after):std::countr_zero(occupied);
+                    next=64*chosen+std::countr_zero(nonempty[chosen]);
+                }
+                current+=next>slot?next-slot:bucket_count-slot+next;
+                slot=next;
+            }else{
+                ++current;
+                if(++slot==bucket_count)slot=0;
+            }
+            continue;
+        }
+        const int vertex = buckets[slot].back();
+        buckets[slot].pop_back();
+        if constexpr(SkipEmpty)if(buckets[slot].empty()){
+            auto& flags=nonempty[slot/64];
+            flags&=~(std::uint64_t(1)<<(slot%64));
+            if(flags==0)occupied&=~(std::uint64_t(1)<<(slot/64));
+        }
+        --remaining;
+        if (result.distance[vertex] != current) continue;
+        for (const auto& [to, cost] : edges[vertex]) {
+            if (to < 0 || to >= n || cost < 0 || cost > max_edge) std::abort();
+            const long long distance = current + cost;
+            if (result.distance[to] >= 0 && result.distance[to] <= distance) continue;
+            result.distance[to] = distance;
+            result.parent[to] = vertex;
+            std::size_t next_slot = slot + std::size_t(cost);
+            if (next_slot >= bucket_count) next_slot -= bucket_count;
+            push(next_slot,to);
+            ++remaining;
+        }
+    }
+}
+
 }
 
 BoundedShortestPaths dial_shortest_paths(
@@ -83,39 +152,8 @@ BoundedShortestPaths dial_shortest_paths(
         }
         max_edge = largest;
     }
-    const std::size_t bucket_count = std::size_t(max_edge) + 1;
-    std::vector<std::vector<int>> buckets(bucket_count);
-    std::size_t remaining = 0, slot = 0;
-    long long current = 0;
-    for (int source : starts) {
-        if (source < 0 || source >= n) std::abort();
-        if (result.distance[source] == 0) continue;
-        result.distance[source] = 0;
-        buckets[0].push_back(source);
-        ++remaining;
-    }
-    while (remaining != 0) {
-        if (buckets[slot].empty()) {
-            ++current;
-            if (++slot == bucket_count) slot = 0;
-            continue;
-        }
-        const int vertex = buckets[slot].back();
-        buckets[slot].pop_back();
-        --remaining;
-        if (result.distance[vertex] != current) continue;
-        for (const auto& [to, cost] : edges[vertex]) {
-            if (to < 0 || to >= n || cost < 0 || cost > max_edge) std::abort();
-            const long long distance = current + cost;
-            if (result.distance[to] >= 0 && result.distance[to] <= distance) continue;
-            result.distance[to] = distance;
-            result.parent[to] = vertex;
-            std::size_t next_slot = slot + std::size_t(cost);
-            if (next_slot >= bucket_count) next_slot -= bucket_count;
-            buckets[next_slot].push_back(to);
-            ++remaining;
-        }
-    }
+    if(max_edge>=31)shortest_path_detail::bucket_search<true>(edges,starts,max_edge,result);
+    else shortest_path_detail::bucket_search<false>(edges,starts,max_edge,result);
     return result;
 }
 
@@ -132,6 +170,7 @@ BoundedShortestPaths zero_one_bfs(
 - 参照URL https://github.com/yuki-4869/Algorithm/blob/main/Heuristic/bounded_shortest_path.cpp
 - 頂点は0-indexed。辺は (行き先,コスト) の有向辺。全コストは [0,max_edge] の整数。
 - NはINT_MAX以下。コスト上限4096未満は循環バケット。上限が4096以上なら実際の辺の重みを確認し、4096以上の辺があればradix heapを使う。
+- 循環バケットの上限が31以上のときは、空のバケットをビット集合で飛ばす。
 - 距離に-1は未到達。parentに-1は始点または未到達。始点数をSとする。
 
 使える関数一覧

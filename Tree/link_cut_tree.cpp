@@ -72,8 +72,8 @@ class LinkCutTree{
     }
     bool expose_(int u,int v){
         make_root_(u);
-        if(find_root_(v)!=u)return false;
-        access_(v);return true;
+        access_(v);
+        return u==v||nodes_[u].p!=-1;
     }
     int select_(int x,int k){
         while(true){
@@ -102,8 +102,7 @@ public:
     }
     bool link(ll u,ll v){
         const int a=vertex_(u),b=vertex_(v);
-        make_root_(a);
-        if(find_root_(b)==a)return false;
+        if(expose_(a,b))return false;
         nodes_[a].p=b;return true;
     }
     bool cut(ll u,ll v){
@@ -127,8 +126,10 @@ public:
     ll lca(ll root,ll u,ll v){
         const int r=vertex_(root),a=vertex_(u),b=vertex_(v);
         make_root_(r);
-        if(find_root_(a)!=r||find_root_(b)!=r)return -1;
-        access_(a);return access_(b);
+        access_(a);
+        if(r!=a&&nodes_[r].p==-1)return -1;
+        const int ancestor=access_(b);
+        return a!=b&&nodes_[a].p==-1?-1:ancestor;
     }
     ll parent(ll root,ll v){
         const int r=vertex_(root),x=vertex_(v);

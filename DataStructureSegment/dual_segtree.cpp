@@ -3,11 +3,18 @@ class DualSegTree {
     int n,base=1,height=0;
     vector<S> values;
     vector<F> tags;
+    vector<unsigned char> pending;
 
+    void record(int k,const F& f){
+        tags[k]=pending[k]?composition(f,tags[k]):f;
+        pending[k]=1;
+    }
     void push(int k){
-        tags[k*2]=composition(tags[k],tags[k*2]);
-        tags[k*2+1]=composition(tags[k],tags[k*2+1]);
+        if(!pending[k])return;
+        record(k*2,tags[k]);
+        record(k*2+1,tags[k]);
         tags[k]=id();
+        pending[k]=0;
     }
     int expose(int k){
         if(k<0||k>=n)std::abort();
@@ -21,19 +28,26 @@ public:
         n=a.size();
         while(base<n){base*=2;++height;}
         tags.assign(base*2,id());
+        pending.resize(base*2);
     }
     void set(int k,S x){
         int leaf=expose(k);
         values[k]=std::move(x);
         tags[leaf]=id();
+        pending[leaf]=0;
     }
     S get(int k){
-        int leaf=expose(k);
-        return mapping(tags[leaf],values[k]);
+        if(k<0||k>=n)std::abort();
+        std::optional<F> combined;
+        for(int index=k+base;index>0;index>>=1)if(pending[index]){
+            if(combined)*combined=composition(tags[index],*combined);
+            else combined.emplace(tags[index]);
+        }
+        return combined?mapping(*combined,values[k]):values[k];
     }
     void apply(int k,F f){
         int leaf=expose(k);
-        tags[leaf]=composition(f,tags[leaf]);
+        record(leaf,f);
     }
     void apply(int l,int r,F f){
         if(l<0||l>r||r>n)std::abort();
@@ -44,8 +58,8 @@ public:
             if(((r>>h)<<h)!=r)push((r-1)>>h);
         }
         while(l<r){
-            if(l&1){tags[l]=composition(f,tags[l]);++l;}
-            if(r&1){--r;tags[r]=composition(f,tags[r]);}
+            if(l&1){record(l,f);++l;}
+            if(r&1){--r;record(r,f);}
             l>>=1;r>>=1;
         }
     }
@@ -56,7 +70,8 @@ public:
 添字は0始まり、区間は[l,r)。空区間・空配列に対応。要素数は2^29以下。
 mapping(f,x)はf(x)。composition(f,g)は先にg、後にf。id()は恒等写像。
 写像の合成は結合的で、mapping(id(),x)==x、mapping(composition(f,g),x)==mapping(f,mapping(g,x))を満たすこと。
-getは遅延タグを下ろすため非const。setはその点の過去の写像を反映済みの値を上書きする。
+getは経路上の保留タグを合成して値を返す。既存の宣言に合わせて非const。
+setはその点の過去の写像を反映済みの値を上書きする。
 
 使える関数一覧
 DualSegTree<S,F,mapping,composition,id> seg(a); // vector<S> から構築 O(N)

@@ -39,10 +39,14 @@ class PersistentSegmentTree{
         return merge_(left,right);
     }
     S prod_(const Node*t,ll a,ll b,ll l,ll r)const{
-        if(!t||r<=a||b<=l)return e();
-        if(a<=l&&r<=b)return t->data;
-        const ll m=l+(r-l)/2;
-        return op(prod_(t->left,a,b,l,m),prod_(t->right,a,b,m,r));
+        while(t){
+            if(a<=l&&r<=b)return t->data;
+            const ll m=l+(r-l)/2;
+            if(b<=m){t=t->left;r=m;}
+            else if(a>=m){t=t->right;l=m;}
+            else return op(prod_(t->left,a,b,l,m),prod_(t->right,a,b,m,r));
+        }
+        return e();
     }
     template<class G>
     ll max_right_(const Node*t,ll a,ll l,ll r,S&sum,G&g)const{

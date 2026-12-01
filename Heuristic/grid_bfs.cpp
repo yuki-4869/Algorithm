@@ -16,15 +16,18 @@ public:
         for (std::size_t head = 0; head < queue_.size(); ++head) {
             const int index = queue_[head];
             const Cell from{index / width_, index % width_};
-            for (int direction = 0; direction < 4; ++direction) {
-                const Cell to{from.first + dr_[direction], from.second + dc_[direction]};
-                if (!inside(to)) continue;
-                const int next = to.first * width_ + to.second;
-                if (dist_[next] != -1 || !std::invoke(can_step, from, to)) continue;
+            const auto [r,c]=from;
+            const int next_distance=dist_[index]+1;
+            auto visit=[&](int next,const Cell to,std::uint8_t direction){
+                if(dist_[next]!=-1||!std::invoke(can_step,from,to))return;
                 queue_.push_back(next);
-                dist_[next] = dist_[index] + 1;
-                parent_dir_[next] = std::uint8_t(direction);
-            }
+                dist_[next]=next_distance;
+                parent_dir_[next]=direction;
+            };
+            if(r>0)visit(index-width_,{r-1,c},0);
+            if(c+1<width_)visit(index+1,{r,c+1},1);
+            if(r+1<height_)visit(index+width_,{r+1,c},2);
+            if(c>0)visit(index-1,{r,c-1},3);
         }
     }
 

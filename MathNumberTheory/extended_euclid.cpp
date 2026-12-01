@@ -5,15 +5,20 @@ using i128 = __int128_t;
 struct Result { ll g,x,y; };
 
 Result extgcd(ll a,ll b){
-    i128 r0=a,r1=b,x0=1,x1=0,y0=0,y1=1;
-    while(r1){
-        i128 q=r0/r1;
-        tie(r0,r1)=pair{r1,r0-q*r1};
-        tie(x0,x1)=pair{x1,x0-q*x1};
-        tie(y0,y1)=pair{y1,y0-q*y1};
-    }
-    if(r0<0) r0=-r0,x0=-x0,y0=-y0;
-    return {(ll)r0,(ll)x0,(ll)y0};
+    auto run=[]<class Integer>(Integer r0,Integer r1){
+        i128 x0=1,x1=0,y0=0,y1=1;
+        while(r1){
+            const i128 q=r0/r1;
+            const Integer remainder=r0%r1;
+            r0=r1;r1=remainder;
+            tie(x0,x1)=pair{x1,x0-q*x1};
+            tie(y0,y1)=pair{y1,y0-q*y1};
+        }
+        if(r0<0)r0=-r0,x0=-x0,y0=-y0;
+        return Result{(ll)r0,(ll)x0,(ll)y0};
+    };
+    if(a==LLONG_MIN||b==LLONG_MIN)return run(i128(a),i128(b));
+    return run(a,b);
 }
 
 pair<ll,ll> bezout(ll a,ll b){
@@ -37,7 +42,7 @@ optional<Diophantine> solve(ll a,ll b,ll c){
     auto [g,x,y]=extgcd(a,b);
     if(c%g) return nullopt;
     i128 k=c/g;
-    return Diophantine{(ll)(x*k),(ll)(y*k),b/g,-a/g,g};
+    return Diophantine{(ll)(x*k),(ll)(y*k),b/g,(ll)(-i128(a)/g),g};
 }
 
 struct Congruence { ll x,mod; };

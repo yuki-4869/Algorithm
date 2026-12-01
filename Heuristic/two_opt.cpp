@@ -7,23 +7,24 @@ std::vector<int> nearest_neighbor_tour(int n, int start, Distance&& distance) {
     using Cost = std::remove_cvref_t<std::invoke_result_t<Distance&, int, int>>;
     std::vector<int> tour;
     tour.reserve(n);
-    std::vector<char> visited(n, false);
+    std::vector<int> unvisited(n);
+    std::iota(unvisited.begin(),unvisited.end(),0);
+    unvisited.erase(unvisited.begin()+start);
     tour.push_back(start);
-    visited[start] = true;
-    for (int i = 1; i < n; ++i) {
-        int next = -1;
-        Cost best_cost = 0;
+    while(!unvisited.empty()){
         const int last = tour.back();
-        for (int vertex = 0; vertex < n; ++vertex) {
-            if (visited[vertex]) continue;
-            const Cost cost = std::invoke(distance, last, vertex);
-            if (next == -1 || cost < best_cost) {
-                next = vertex;
+        auto next=unvisited.begin();
+        Cost best_cost=std::invoke(distance,last,*next);
+        for(auto it=next+1;it!=unvisited.end();++it){
+            const int vertex=*it;
+            const Cost cost=std::invoke(distance,last,vertex);
+            if(cost<best_cost){
+                next=it;
                 best_cost = cost;
             }
         }
-        visited[next] = true;
-        tour.push_back(next);
+        tour.push_back(*next);
+        unvisited.erase(next);
     }
     return tour;
 }

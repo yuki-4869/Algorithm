@@ -110,34 +110,31 @@ struct RollbackUnionFind {
     }
 
     vector<vector<int>> groups() const {
-        vector<int> leader_buf(n), group_size(n);
+        vector<int> leader_buf(n,-1), group_size(n);
 
         for (int i = 0; i < n; i++) {
-            leader_buf[i] = leader(i);
-            group_size[leader_buf[i]]++;
+            int v=i;
+            while(leader_buf[v]<0&&parent_or_size[v]>=0)v=parent_or_size[v];
+            const int root=leader_buf[v]<0?v:leader_buf[v];
+            for(v=i;leader_buf[v]<0;){
+                leader_buf[v]=root;
+                if(parent_or_size[v]<0)break;
+                v=parent_or_size[v];
+            }
+            ++group_size[root];
         }
 
-        vector<vector<int>> result(n);
+        vector<vector<int>> result;
+        result.reserve(component_count);
+        for(int i=0;i<n;++i)if(group_size[i]!=0){
+            const int count=group_size[i];
+            group_size[i]=static_cast<int>(result.size());
+            result.emplace_back().reserve(count);
+        }
 
         for (int i = 0; i < n; i++) {
-            result[i].reserve(group_size[i]);
+            result[group_size[leader_buf[i]]].push_back(i);
         }
-
-        for (int i = 0; i < n; i++) {
-            result[leader_buf[i]].push_back(i);
-        }
-
-        result.erase(
-            remove_if(
-                result.begin(),
-                result.end(),
-                [](const vector<int>& v) {
-                    return v.empty();
-                }
-            ),
-            result.end()
-        );
-
         return result;
     }
 };
@@ -156,7 +153,7 @@ uf.same(a,b);                                  // a,b が同じ連結成分な�
 uf.leader(a);                                  // a の代表元を返す O(log N)
 uf.size(a);                                    // a の属する連結成分のサイズ O(log N)
 uf.components();                               // 現在の連結成分数 O(1)
-uf.groups();                                   // 全連結成分を列挙 O(N log N)
+uf.groups();                                   // 全連結成分を列挙 O(N)
 
 uf.undo();                                     // 直前の merge() 1回分を取り消す O(1)
 

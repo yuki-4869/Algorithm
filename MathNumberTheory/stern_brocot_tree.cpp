@@ -2,43 +2,59 @@ namespace SternBrocot {
 using Fraction = std::pair<long long,long long>;
 using Path = std::vector<std::pair<char,long long>>;
 
-Path encode(Fraction fraction) {
-    auto [num,den] = fraction;
-    if (num <= 0 || den <= 0) std::abort();
-    Path path;
-    while (num != den) {
+namespace detail {
+struct Steps {
+    long long num,den;
+    explicit Steps(Fraction value):num(value.first),den(value.second){
+        if(num<=0||den<=0)std::abort();
+    }
+    bool empty()const{return num==den;}
+    std::pair<char,long long> take(){
         if (num < den) {
             const long long count = (den-1)/num;
-            path.emplace_back('L',count);
             den -= count*num;
-        } else {
-            const long long count = (num-1)/den;
-            path.emplace_back('R',count);
-            num -= count*den;
+            return {'L',count};
         }
+        const long long count=(num-1)/den;
+        num-=count*den;
+        return {'R',count};
     }
-    return path;
-}
+};
 
-namespace detail {
 long long narrow(__int128 value) {
     if (value > LLONG_MAX) std::abort();
     return static_cast<long long>(value);
 }
 
+struct Bounds {
+    Fraction lower{0,1},upper{1,0};
+    void add(char dir,long long count){
+        auto& bound=dir=='L'?upper:lower;
+        const auto& other=dir=='L'?lower:upper;
+        bound={narrow(bound.first+static_cast<__int128>(count)*other.first),
+               narrow(bound.second+static_cast<__int128>(count)*other.second)};
+    }
+    Fraction mediant()const{
+        return {narrow(static_cast<__int128>(lower.first)+upper.first),
+                narrow(static_cast<__int128>(lower.second)+upper.second)};
+    }
+};
+
 std::pair<Fraction,Fraction> boundaries(const Path& path) {
-    Fraction lower{0,1}, upper{1,0};
+    Bounds bounds;
     for (auto [dir,count] : path) {
         if (count <= 0 || (dir != 'L' && dir != 'R')) std::abort();
-        auto& bound = dir == 'L' ? upper : lower;
-        const auto& other = dir == 'L' ? lower : upper;
-        bound = {
-            narrow(bound.first+static_cast<__int128>(count)*other.first),
-            narrow(bound.second+static_cast<__int128>(count)*other.second)
-        };
+        bounds.add(dir,count);
     }
-    return {lower,upper};
+    return {bounds.lower,bounds.upper};
 }
+}
+
+Path encode(Fraction fraction){
+    detail::Steps steps(fraction);
+    Path path;
+    while(!steps.empty())path.push_back(steps.take());
+    return path;
 }
 
 Fraction decode(const Path& path) {
@@ -48,31 +64,40 @@ Fraction decode(const Path& path) {
 }
 
 Fraction lca(Fraction a, Fraction b) {
-    const Path first = encode(a), second = encode(b);
-    Path prefix;
-    for (std::size_t i = 0; i < std::min(first.size(),second.size()); ++i) {
-        if (first[i].first != second[i].first) break;
-        prefix.emplace_back(first[i].first,std::min(first[i].second,second[i].second));
-        if (first[i].second != second[i].second) break;
+    detail::Steps first(a),second(b);
+    detail::Bounds bounds;
+    while(!first.empty()&&!second.empty()){
+        const auto [dir,count]=first.take();
+        const auto [other,length]=second.take();
+        if(dir!=other)break;
+        bounds.add(dir,std::min(count,length));
+        if(count!=length)break;
     }
-    return decode(prefix);
+    return bounds.mediant();
 }
 
 std::optional<Fraction> ancestor(Fraction fraction, long long depth) {
     if (depth < 0) std::abort();
-    Path path = encode(fraction), prefix;
-    for (auto [dir,count] : path) {
-        if (depth == 0) break;
+    detail::Steps steps(fraction);
+    detail::Bounds bounds;
+    while(depth!=0&&!steps.empty()){
+        const auto [dir,count]=steps.take();
         const long long used = std::min(depth,count);
-        prefix.emplace_back(dir,used);
+        bounds.add(dir,used);
         depth -= used;
     }
     if (depth != 0) return std::nullopt;
-    return decode(prefix);
+    return bounds.mediant();
 }
 
 std::pair<Fraction,Fraction> range(Fraction fraction) {
-    return detail::boundaries(encode(fraction));
+    detail::Steps steps(fraction);
+    detail::Bounds bounds;
+    while(!steps.empty()){
+        const auto [dir,count]=steps.take();
+        bounds.add(dir,count);
+    }
+    return {bounds.lower,bounds.upper};
 }
 }
 
@@ -86,7 +111,7 @@ Kは連長圧縮後の経路の長さ。encodeで得るKは分子・分母の最
 使える関数一覧
 SternBrocot::encode(f);        // Path: 根からの圧縮経路 O(K)
 SternBrocot::decode(path);     // Fraction: 経路の終点 O(K)
-SternBrocot::lca(f,g);        // Fraction: 最小共通祖先 O(K_f+K_g)
+SternBrocot::lca(f,g);        // Fraction: 最近共通祖先 O(1+min(K_f,K_g))、追加領域O(1)
 SternBrocot::ancestor(f,d);   // optional<Fraction>: 深さdの祖先。深すぎればnullopt O(K)
 SternBrocot::range(f);        // pair<Fraction,Fraction>: 部分木の開区間 O(K)
 

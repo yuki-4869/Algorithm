@@ -64,7 +64,8 @@ struct OfflineDynamicConnectivity {
         add_ws(a, b, v, w, 2 * k + 2, (l + r) >> 1, r);
     }
     void update_weight(int idx, int v, long long w) {
-        if(ws_appear[v] < idx) add_ws(ws_appear[v], idx, v, cur_ws[v], 0, 0, segsz);
+        if(cur_ws[v]==w)return;
+        if(ws_appear[v]<idx&&cur_ws[v]!=uf.ws[v])add_ws(ws_appear[v],idx,v,cur_ws[v],0,0,segsz);
         cur_ws[v] = w; ws_appear[v] = idx;
     }
     void add(int a, int b, const edge &e, int k, int l, int r) {
@@ -76,7 +77,8 @@ struct OfflineDynamicConnectivity {
     void build() {
         for(auto &p : cnt) if(p.second > 0) pend.emplace_back(make_pair(appear[p.first], Q), p.first);
         for(auto &s : pend) add(s.first.first, s.first.second, s.second, 0, 0, segsz);
-        for(int v = 0; v < V; v++) if(ws_appear[v] < Q) add_ws(ws_appear[v], Q, v, cur_ws[v], 0, 0, segsz);
+        for(int v=0;v<V;++v)
+            if(ws_appear[v]<Q&&cur_ws[v]!=uf.ws[v])add_ws(ws_appear[v],Q,v,cur_ws[v],0,0,segsz);
     }
     void run(const function<void(int)> &f, int k = 0, int l = 0, int r = -1) {
         if(r == -1) r = segsz;

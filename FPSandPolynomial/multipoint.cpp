@@ -25,9 +25,14 @@ public:
     explicit FPSPointSet(const FPSVector& points):n(points.size()),sz(1),x(points){
         fps_detail::require(n<=(ll)INT_MAX/2);
         while(sz<n)sz<<=1;
-        p.assign(sz<<1,FPS{1});
+        p.resize(sz<<1);
         for(ll i=0;i<n;i++)p[sz+i]={-x[i],1};
-        for(ll i=sz-1;i;i--)p[i]=p[i<<1]*p[i<<1|1];
+        for(ll i=sz-1;i;i--){
+            const auto& left=p[i<<1];
+            const auto& right=p[i<<1|1];
+            p[i]=right.empty()?left:left*right;
+        }
+        if(!n)p[1]={1};
     }
     FPS product()const{return p[1];}
     FPSVector eval(const FPS& f)const{
@@ -42,7 +47,7 @@ public:
             }
             ll middle=left+(right-left)/2;
             self(self,node<<1,left,middle,polynomial%p[node<<1]);
-            self(self,node<<1|1,middle,right,polynomial%p[node<<1|1]);
+            if(middle<n)self(self,node<<1|1,middle,right,polynomial%p[node<<1|1]);
         };
         if(f.size()<p[1].size())visit(visit,1,0,sz,f);
         else visit(visit,1,0,sz,f%p[1]);
@@ -54,14 +59,24 @@ public:
         prepare_weights();
         vector<FPS> partial(sz<<1);
         for(ll i=0;i<n;i++)if(values[i]!=FPSMint(0))partial[sz+i]={values[i]*weights[i]};
-        for(ll i=sz-1;i;i--)
-            partial[i]=partial[i<<1]*p[i<<1|1]+partial[i<<1|1]*p[i<<1];
+        for(ll i=sz-1;i;i--){
+            const auto& right=p[i<<1|1];
+            if(right.empty())partial[i]=std::move(partial[i<<1]);
+            else partial[i]=partial[i<<1]*right+partial[i<<1|1]*p[i<<1];
+        }
         partial[1].shrink();
         return move(partial[1]);
     }
 };
 
-FPSVector multipoint_eval(const FPS& f,const FPSVector& x){return FPSPointSet(x).eval(f);}
+FPSVector multipoint_eval(const FPS& f,const FPSVector& x){
+    fps_detail::require(x.size()<=static_cast<size_t>(INT_MAX/2));
+    if(f.size()>32&&x.size()>32)return FPSPointSet(x).eval(f);
+    FPSVector result;
+    result.reserve(x.size());
+    for(const auto& value:x)result.push_back(f.eval(value));
+    return result;
+}
 FPS interpolate(const FPSVector& x,const FPSVector& y){return FPSPointSet(x).interpolate(y);}
 
 /*
@@ -71,7 +86,7 @@ fps.cppまたはfps_mod1000000007.cppを先に貼る。FPSMint/FPSVectorは選�
 空点集合のproductは{1}、evalとinterpolateは空。補間結果の末尾0は除去する。
 評価点は構築時に固定。積木は内部情報として保持し、外部から変更できない。
 同じ点集合での補間は微分値の逆元を初回にまとめて求めてキャッシュする。
-少数の点・低次数の部分問題はHorner法へ切り替える。各NTT長はFPSの制限内。
+少数の点・低次数の部分問題はHorner法へ切り替える。積木を使う場合の各NTT長はFPSの制限内。
 無効な引数はNDEBUG時も標準エラーを出さず停止する。
 
 使える関数一覧
@@ -79,7 +94,7 @@ fps.cppまたはfps_mod1000000007.cppを先に貼る。FPSMint/FPSVectorは選�
 FPS       T.product()          Π(X-x[i])のコピー / O(N)
 FPSVector T.eval(f)            点ごとのf(x[i]) / O(M(D+N)log(D+N))
 FPS       T.interpolate(y)     次数<Nの補間 / O(M(N)log N)、初回は逆元表も構築
-FPSVector multipoint_eval(f,x) 一度きりの多点評価 / 構築+eval
+FPSVector multipoint_eval(f,x) 一度きりの多点評価 / min(D,N)<=32ならO(N(D+1))、それ以外は構築+eval
 FPS       interpolate(x,y)     一度きりの補間 / 構築+interpolate
 Nは評価点数、Dは入力多項式の項数。Mは選択したFPSの乗算計算量。
 

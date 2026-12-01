@@ -60,12 +60,29 @@ public:
     }
 
     T sum(int top, int left, int bottom, int right) const {
-        if (top > bottom || left > right) std::abort();
-        return prefix_sum(bottom,right) - prefix_sum(top,right)
-             - prefix_sum(bottom,left) + prefix_sum(top,left);
+        if(top<0||top>bottom||bottom>height_||left<0||left>right||right>width_)std::abort();
+        if(top==bottom||left==right)return T(0);
+        const auto row_end=common_prefix(top,bottom),col_end=common_prefix(left,right);
+        auto partial=[&](unsigned r){
+            T result(0);
+            for(;r!=row_end;r&=r-1){
+                const auto offset=index(r,0);
+                T include(0),exclude(0);
+                for(unsigned c=right;c!=col_end;c&=c-1)include+=tree_[offset+c];
+                for(unsigned c=left;c!=col_end;c&=c-1)exclude+=tree_[offset+c];
+                result+=include-exclude;
+            }
+            return result;
+        };
+        return partial(bottom)-partial(top);
     }
 
 private:
+    static unsigned common_prefix(unsigned a,unsigned b){
+        const auto width=std::bit_width(a^b);
+        return (a>>width)<<width;
+    }
+
     static int dimension(std::size_t length) {
         if (length > INT_MAX) std::abort();
         return int(length);
@@ -88,6 +105,7 @@ private:
 - 参照URL https://github.com/yuki-4869/Algorithm/blob/main/Heuristic/grid_fenwick.cpp
 - 座標は0-indexedの (行,列)。長方形は [top,bottom) × [left,right)。
 - Tは0と加減算を扱え、内部の集約値と途中の演算が収まる型を使う。
+- sumは重複する累積和の項を省く。浮動小数点型では加減算の順序による丸め誤差がある。
 - 初期配列は長方形。空のvectorは0×0として扱う。
 
 使える関数一覧

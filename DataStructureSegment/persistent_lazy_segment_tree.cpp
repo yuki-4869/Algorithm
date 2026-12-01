@@ -46,30 +46,39 @@ class PersistentLazySegmentTree{
         return arena_->make(mapping(f,data_(t)),t?t->left:nullptr,t?t->right:nullptr,
                             t&&t->pending?composition(f,t->lazy):f,true);
     }
-    void children_(const Node*t,const Node*&left,const Node*&right){
-        left=t?t->left:nullptr;
-        right=t?t->right:nullptr;
-        if(t&&t->pending){
-            left=apply_(left,t->lazy);
-            right=apply_(right,t->lazy);
-        }
+    static const F* child_tag_(const Node*t,const F* carry,std::optional<F>& combined){
+        if(!t||!t->pending)return carry;
+        if(!carry)return &t->lazy;
+        combined.emplace(composition(*carry,t->lazy));
+        return &*combined;
     }
-    const Node*set_(const Node*t,ll p,const S&x,ll l,ll r){
+    const Node*set_(const Node*t,ll p,const S&x,ll l,ll r,const F* carry=nullptr){
         if(r-l==1)return arena_->make(x,nullptr,nullptr,id(),false);
         const ll m=l+(r-l)/2;
-        const Node *left,*right;
-        children_(t,left,right);
-        if(p<m)left=set_(left,p,x,l,m);
-        else right=set_(right,p,x,m,r);
+        const Node* left=t?t->left:nullptr;
+        const Node* right=t?t->right:nullptr;
+        std::optional<F> combined;
+        const F* tag=child_tag_(t,carry,combined);
+        if(p<m){
+            left=set_(left,p,x,l,m,tag);
+            if(tag)right=apply_(right,*tag);
+        }else{
+            right=set_(right,p,x,m,r,tag);
+            if(tag)left=apply_(left,*tag);
+        }
         return merge_(left,right);
     }
-    const Node*apply_range_(const Node*t,ll a,ll b,const F&f,ll l,ll r){
-        if(a<=l&&r<=b)return apply_(t,f);
+    const Node*apply_range_(const Node*t,ll a,ll b,const F&f,ll l,ll r,const F* carry=nullptr){
+        if(a<=l&&r<=b)return carry?apply_(t,composition(f,*carry)):apply_(t,f);
         const ll m=l+(r-l)/2;
-        const Node *left,*right;
-        children_(t,left,right);
-        if(a<m)left=apply_range_(left,a,b,f,l,m);
-        if(m<b)right=apply_range_(right,a,b,f,m,r);
+        const Node* left=t?t->left:nullptr;
+        const Node* right=t?t->right:nullptr;
+        std::optional<F> combined;
+        const F* tag=child_tag_(t,carry,combined);
+        if(a<m)left=apply_range_(left,a,b,f,l,m,tag);
+        else if(tag)left=apply_(left,*tag);
+        if(m<b)right=apply_range_(right,a,b,f,m,r,tag);
+        else if(tag)right=apply_(right,*tag);
         return merge_(left,right);
     }
     S prod_(const Node*t,ll a,ll b,ll l,ll r,F carry,bool active)const{
