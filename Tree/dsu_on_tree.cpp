@@ -3,7 +3,7 @@ struct DSUonTree{
     vector<vector<ll>> g;
     vector<ll> sz,heavy,tin,tout,euler;
 
-    DSUonTree(vector<vector<ll>> g,ll root=0):n(g.size()),g(g){
+    DSUonTree(vector<vector<ll>> g,ll root=0):n(g.size()),g(std::move(g)){
         sz.assign(n,0);heavy.assign(n,-1);
         tin.resize(n);tout.resize(n);euler.resize(n);
         dfs1(root,-1);

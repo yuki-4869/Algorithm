@@ -34,13 +34,12 @@ struct WeightedUnionFind {
         do { if (!(0 <= a && a < n)) std::abort(); } while (false);
         do { if (!(0 <= b && b < n)) std::abort(); } while (false);
 
-        w += weight(a);
-        w -= weight(b);
-
         int x = leader(a);
         int y = leader(b);
 
         if (x == y) return x;
+        w += T(diff_weight[a]);
+        w -= T(diff_weight[b]);
 
         if (-parent_or_size[x] < -parent_or_size[y]) {
             swap(x, y);
@@ -70,18 +69,17 @@ struct WeightedUnionFind {
     T diff(int a, int b) {
         do { if (!(0 <= a && a < n)) std::abort(); } while (false);
         do { if (!(0 <= b && b < n)) std::abort(); } while (false);
-        do { if (!(same(a, b))) std::abort(); } while (false);
-
-        return weight(b) - weight(a);
+        const int x=leader(a),y=leader(b);
+        if(x!=y)std::abort();
+        return compressed_difference(a,b);
     }
 
     bool consistent(int a, int b, T w) {
         do { if (!(0 <= a && a < n)) std::abort(); } while (false);
         do { if (!(0 <= b && b < n)) std::abort(); } while (false);
 
-        if (!same(a, b)) return true;
-
-        return diff(a, b) == w;
+        const int x=leader(a),y=leader(b);
+        return x!=y||compressed_difference(a,b)==w;
     }
 
     vector<vector<int>> groups() {
@@ -114,6 +112,11 @@ struct WeightedUnionFind {
         );
 
         return result;
+    }
+
+private:
+    T compressed_difference(int a,int b) {
+        return T(diff_weight[b])-T(diff_weight[a]);
     }
 };
 

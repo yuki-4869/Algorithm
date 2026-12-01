@@ -34,9 +34,7 @@ struct LCA {
         fill(depth.begin(), depth.end(), -1);
         fill(dist_root.begin(), dist_root.end(), T{});
 
-        for (int k = 0; k < log; k++) {
-            fill(parent[k].begin(), parent[k].end(), -1);
-        }
+        fill(parent[0].begin(), parent[0].end(), -1);
 
         queue<int> que;
 
@@ -47,7 +45,7 @@ struct LCA {
             int v = que.front();
             que.pop();
 
-            for (auto [to, w] : graph[v]) {
+            for (const auto& [to, w] : graph[v]) {
                 if (depth[to] != -1) continue;
 
                 depth[to] = depth[v] + 1;
@@ -59,10 +57,11 @@ struct LCA {
         }
 
         for (int k = 0; k + 1 < log; k++) {
+            const auto& previous = parent[k];
+            auto& next = parent[k+1];
             for (int v = 0; v < n; v++) {
-                if (parent[k][v] == -1) continue;
-
-                parent[k + 1][v] = parent[k][parent[k][v]];
+                const int p = previous[v];
+                next[v] = p == -1 ? -1 : previous[p];
             }
         }
     }
@@ -72,13 +71,7 @@ struct LCA {
 
         if (k < 0 || k > depth[v]) return -1;
 
-        for (int i = 0; i < log; i++) {
-            if ((k >> i) & 1LL) {
-                v = parent[i][v];
-            }
-        }
-
-        return v;
+        return ascend(v,static_cast<unsigned>(k));
     }
 
     int lca(int a, int b) const {
@@ -89,15 +82,16 @@ struct LCA {
 
         if (depth[a] < depth[b]) swap(a, b);
 
-        a = kth_ancestor(a, depth[a] - depth[b]);
+        a = ascend(a,static_cast<unsigned>(depth[a] - depth[b]));
 
         if (a == b) return a;
 
-        for (int k = log - 1; k >= 0; k--) {
-            if (parent[k][a] == parent[k][b]) continue;
+        for (int k = std::bit_width(static_cast<unsigned>(depth[a])) - 1; k >= 0; k--) {
+            const int ancestor_a = parent[k][a], ancestor_b = parent[k][b];
+            if (ancestor_a == ancestor_b) continue;
 
-            a = parent[k][a];
-            b = parent[k][b];
+            a = ancestor_a;
+            b = ancestor_b;
         }
 
         return parent[0][a];
@@ -106,7 +100,7 @@ struct LCA {
     int dist_edges(int a, int b) const {
         int c = lca(a, b);
 
-        return depth[a] + depth[b] - 2 * depth[c];
+        return (depth[a]-depth[c]) + (depth[b]-depth[c]);
     }
 
     T dist(int a, int b) const {
@@ -139,6 +133,12 @@ struct LCA {
         do { if (!(0 <= b && b < n)) std::abort(); } while (false);
 
         return lca(a, b) == a;
+    }
+
+private:
+    int ascend(int v,unsigned k) const {
+        for(;k;k&=k-1)v=parent[std::countr_zero(k)][v];
+        return v;
     }
 };
 

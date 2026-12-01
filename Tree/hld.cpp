@@ -84,21 +84,10 @@ struct HLD {
             }
         }
 
-        for (int i = (int)order.size() - 1; i >= 0; i--) {
-            int v = order[i];
-
-            int best_size = 0;
-
-            for (int to : graph[v]) {
-                if (parent[to] != v) continue;
-
-                size[v] += size[to];
-
-                if (size[to] > best_size) {
-                    best_size = size[to];
-                    heavy[v] = to;
-                }
-            }
+        for (int i = static_cast<int>(order.size())-1; i>0; --i) {
+            const int v=order[i], p=parent[v];
+            size[p]+=size[v];
+            if(heavy[p]==-1||size[v]>size[heavy[p]])heavy[p]=v;
         }
 
         int timer = 0;
@@ -242,24 +231,18 @@ struct HLD {
         do { if (!(0 <= a && a < n)) std::abort(); } while (false);
         do { if (!(0 <= b && b < n)) std::abort(); } while (false);
 
-        vector<tuple<int, int, bool>> left;
-        vector<tuple<int, int, bool>> right;
+        struct Interval { int l,r; bool reversed; };
+        constexpr int capacity=2*std::numeric_limits<int>::digits+1;
+        std::array<Interval,capacity> intervals;
+        int left=0,right=capacity;
 
         while (head[a] != head[b]) {
             if (depth[head[a]] >= depth[head[b]]) {
-                left.push_back({
-                    in[head[a]],
-                    in[a] + 1,
-                    true
-                });
+                intervals[left++]={in[head[a]],in[a]+1,true};
 
                 a = parent[head[a]];
             } else {
-                right.push_back({
-                    in[head[b]],
-                    in[b] + 1,
-                    false
-                });
+                intervals[--right]={in[head[b]],in[b]+1,false};
 
                 b = parent[head[b]];
             }
@@ -270,26 +253,22 @@ struct HLD {
             int r = in[a] + 1;
 
             if (l < r) {
-                left.push_back({l, r, true});
+                intervals[left++]={l,r,true};
             }
         } else {
             int l = in[a] + (edge ? 1 : 0);
             int r = in[b] + 1;
 
             if (l < r) {
-                right.push_back({l, r, false});
+                intervals[--right]={l,r,false};
             }
         }
 
-        reverse(right.begin(), right.end());
-
-        left.insert(
-            left.end(),
-            right.begin(),
-            right.end()
-        );
-
-        return left;
+        vector<tuple<int,int,bool>> result;
+        result.reserve(left+capacity-right);
+        for(int i=0;i<left;++i)result.emplace_back(intervals[i].l,intervals[i].r,intervals[i].reversed);
+        for(int i=right;i<capacity;++i)result.emplace_back(intervals[i].l,intervals[i].r,intervals[i].reversed);
+        return result;
     }
 
 private:

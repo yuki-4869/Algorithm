@@ -1,3 +1,70 @@
+namespace tree_diameter_detail {
+template<bool track_parent,class GraphType>
+void distances(const GraphType& g,ll start,vl& dist,vl& work,vl* parent){
+    dist.assign(g.size(),-1);
+    if constexpr(track_parent)parent->assign(g.size(),-1);
+    dist[start]=0;
+    work.clear();
+    work.push_back(start);
+    for(size_t i=0;i<work.size();++i){
+        const ll v=work[i],current_dist=dist[v];
+        auto visit=[&](ll to,ll weight){
+            if(dist[to]!=-1)return;
+            dist[to]=current_dist+weight;
+            if constexpr(track_parent)(*parent)[to]=v;
+            work.push_back(to);
+        };
+        if constexpr(std::is_same_v<GraphType,graph>){
+            for(ll to:g[v])visit(to,1);
+        }else{
+            for(auto [to,weight]:g[v])visit(to,weight);
+        }
+    }
+}
+
+inline ll farthest_from(const vl& dist,ll start){
+    const auto farthest=std::max_element(dist.begin(),dist.end());
+    if(*farthest==dist[start])return start;
+    return farthest-dist.begin();
+}
+
+template<class Result,class GraphType>
+void build(Result& result,const GraphType& g){
+    if(g.empty())std::abort();
+    result.n=g.size();
+    vl work,parent;
+    work.reserve(g.size());
+    distances<false>(g,0,result.dist_s,work,nullptr);
+    result.s=farthest_from(result.dist_s,0);
+    distances<true>(g,result.s,result.dist_s,work,&parent);
+    result.t=farthest_from(result.dist_s,result.s);
+    distances<false>(g,result.t,result.dist_t,work,nullptr);
+    result.diameter=result.dist_s[result.t];
+
+    result.path.clear();
+    for(ll v=result.t;v!=-1;v=parent[v])result.path.push_back(v);
+    std::reverse(result.path.begin(),result.path.end());
+    result.diameter_pos.assign(result.n,-1);
+    for(size_t i=0;i<result.path.size();++i)result.diameter_pos[result.path[i]]=i;
+
+    result.ecc.resize(result.n);
+    result.farthest.resize(result.n);
+    result.radius=result.diameter;
+    result.centers.clear();
+    for(ll v=0;v<result.n;++v){
+        const bool from_s=result.dist_s[v]>=result.dist_t[v];
+        const ll eccentricity=from_s?result.dist_s[v]:result.dist_t[v];
+        result.ecc[v]=eccentricity;
+        result.farthest[v]=from_s?result.s:result.t;
+        if(eccentricity<result.radius){
+            result.radius=eccentricity;
+            result.centers.clear();
+        }
+        if(eccentricity==result.radius)result.centers.push_back(v);
+    }
+}
+}
+
 struct TreeDiameter{
     ll n = 0;
     ll diameter = 0;
@@ -11,97 +78,13 @@ struct TreeDiameter{
     vl centers;
     vl diameter_pos;
 
-private:
-    tuple<ll,vl,vl> dist_from(const graph& g, ll start){
-        vl dist(n, -1);
-        vl par(n, -1);
-        queue<ll> q;
-
-        dist[start] = 0;
-        q.push(start);
-
-        while(!q.empty()){
-            ll v = q.front();
-            q.pop();
-
-            for(auto nv : g[v]){
-                if(dist[nv] != -1) continue;
-                dist[nv] = dist[v] + 1;
-                par[nv] = v;
-                q.push(nv);
-            }
-        }
-
-        ll far = start;
-
-        rep(v,n){
-            if(dist[v] > dist[far]) far = v;
-        }
-
-        return {far, dist, par};
-    }
-
-public:
     TreeDiameter(){}
 
     TreeDiameter(const graph& g){
         build(g);
     }
 
-    void build(const graph& g){
-        n = g.size();
-        do { if (!(n >= 1)) std::abort(); } while (false);
-
-        auto [a, d0, p0] = dist_from(g, 0);
-        auto [b, da, par] = dist_from(g, a);
-        auto [dummy, db, p1] = dist_from(g, b);
-
-        s = a;
-        t = b;
-
-        dist_s = move(da);
-        dist_t = move(db);
-
-        diameter = dist_s[t];
-
-        path.clear();
-
-        for(ll v = t; v != -1; v = par[v]){
-            path.pb(v);
-        }
-
-        reverse(all(path));
-
-        diameter_pos.assign(n, -1);
-
-        rep(i,(ll)path.size()){
-            diameter_pos[path[i]] = i;
-        }
-
-        ecc.resize(n);
-        farthest.resize(n);
-
-        rep(v,n){
-            if(dist_s[v] >= dist_t[v]){
-                ecc[v] = dist_s[v];
-                farthest[v] = s;
-            }
-            else{
-                ecc[v] = dist_t[v];
-                farthest[v] = t;
-            }
-        }
-
-        radius = *min_element(all(ecc));
-
-        centers.clear();
-
-        rep(v,n){
-            if(ecc[v] == radius){
-                centers.pb(v);
-            }
-        }
-    }
+    void build(const graph& g){tree_diameter_detail::build(*this,g);}
 
     ll get_farthest_dist(ll v) const{
         return ecc[v];
@@ -133,97 +116,13 @@ struct WeightedTreeDiameter{
     vl centers;
     vl diameter_pos;
 
-private:
-    tuple<ll,vl,vl> dist_from(const Graph& g, ll start){
-        vl dist(n, -1);
-        vl par(n, -1);
-        stack<ll> st;
-
-        dist[start] = 0;
-        st.push(start);
-
-        while(!st.empty()){
-            ll v = st.top();
-            st.pop();
-
-            for(auto [nv,w] : g[v]){
-                if(dist[nv] != -1) continue;
-                dist[nv] = dist[v] + w;
-                par[nv] = v;
-                st.push(nv);
-            }
-        }
-
-        ll far = start;
-
-        rep(v,n){
-            if(dist[v] > dist[far]) far = v;
-        }
-
-        return {far, dist, par};
-    }
-
-public:
     WeightedTreeDiameter(){}
 
     WeightedTreeDiameter(const Graph& g){
         build(g);
     }
 
-    void build(const Graph& g){
-        n = g.size();
-        do { if (!(n >= 1)) std::abort(); } while (false);
-
-        auto [a, d0, p0] = dist_from(g, 0);
-        auto [b, da, par] = dist_from(g, a);
-        auto [dummy, db, p1] = dist_from(g, b);
-
-        s = a;
-        t = b;
-
-        dist_s = move(da);
-        dist_t = move(db);
-
-        diameter = dist_s[t];
-
-        path.clear();
-
-        for(ll v = t; v != -1; v = par[v]){
-            path.pb(v);
-        }
-
-        reverse(all(path));
-
-        diameter_pos.assign(n, -1);
-
-        rep(i,(ll)path.size()){
-            diameter_pos[path[i]] = i;
-        }
-
-        ecc.resize(n);
-        farthest.resize(n);
-
-        rep(v,n){
-            if(dist_s[v] >= dist_t[v]){
-                ecc[v] = dist_s[v];
-                farthest[v] = s;
-            }
-            else{
-                ecc[v] = dist_t[v];
-                farthest[v] = t;
-            }
-        }
-
-        radius = *min_element(all(ecc));
-
-        centers.clear();
-
-        rep(v,n){
-            if(ecc[v] == radius){
-                centers.pb(v);
-            }
-        }
-    }
+    void build(const Graph& g){tree_diameter_detail::build(*this,g);}
 
     ll get_farthest_dist(ll v) const{
         return ecc[v];

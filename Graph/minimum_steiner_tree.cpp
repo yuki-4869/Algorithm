@@ -11,12 +11,13 @@ std::optional<SteinerTreeResult> minimum_steiner_tree(
     terminals.erase(std::unique(terminals.begin(),terminals.end()),terminals.end());
     for (int v : terminals) if (v < 0 || v >= n) std::abort();
     if (terminals.size() > 20) std::abort();
-    std::vector<std::vector<std::pair<int,int>>> adj(n);
+    struct Arc { int to,id; long long weight; };
+    std::vector<std::vector<Arc>> adj(n);
     for (int i = 0; i < static_cast<int>(edges.size()); ++i) {
         auto [u,v,w] = edges[i];
         if (u < 0 || v < 0 || u >= n || v >= n || w < 0) std::abort();
-        adj[u].emplace_back(v,i);
-        adj[v].emplace_back(u,i);
+        adj[u].push_back({v,i,w});
+        adj[v].push_back({u,i,w});
     }
     if (terminals.size() <= 1) return SteinerTreeResult{};
 
@@ -25,33 +26,39 @@ std::optional<SteinerTreeResult> minimum_steiner_tree(
     std::vector<std::vector<long long>> dist(masks,std::vector<long long>(n,infinity));
     std::vector<std::vector<int>> trace(masks,std::vector<int>(n));
     for (int i = 0; i < static_cast<int>(terminals.size()); ++i) dist[1<<i][terminals[i]] = 0;
+    using State = std::pair<long long,int>;
+    const std::greater<State> greater;
+    std::vector<State> queue;
+    queue.reserve(n);
     for (int mask = 1; mask < masks; ++mask) {
         auto& costs = dist[mask];
         auto& prev = trace[mask];
-        for (int a = (mask-1)&mask; a != 0; a = (a-1)&mask) {
-            const int b = mask^a;
-            if (a > b) continue;
+        const int lower_bits = mask ^ std::bit_floor(static_cast<unsigned>(mask));
+        for (int a = lower_bits; a != 0; a = (a-1)&lower_bits) {
+            const auto& left = dist[a];
+            const auto& right = dist[mask^a];
             for (int v = 0; v < n; ++v) {
-                const auto x = dist[a][v], y = dist[b][v];
-                if (x < costs[v] && y < costs[v]-x) {
-                    costs[v] = x+y;
+                const auto sum = static_cast<unsigned long long>(left[v])+right[v];
+                if (sum < static_cast<unsigned long long>(costs[v])) {
+                    costs[v] = static_cast<long long>(sum);
                     prev[v] = a;
                 }
             }
         }
-        using State = std::pair<long long,int>;
-        std::priority_queue<State,std::vector<State>,std::greater<State>> queue;
-        for (int v = 0; v < n; ++v) if (costs[v] != infinity) queue.emplace(costs[v],v);
+        for (int v = 0; v < n; ++v) if (costs[v] != infinity) queue.emplace_back(costs[v],v);
+        std::make_heap(queue.begin(),queue.end(),greater);
         while (!queue.empty()) {
-            const auto [d,u] = queue.top();
-            queue.pop();
+            std::pop_heap(queue.begin(),queue.end(),greater);
+            const auto [d,u] = queue.back();
+            queue.pop_back();
             if (d != costs[u]) continue;
-            for (auto [v,id] : adj[u]) {
-                const auto w = std::get<2>(edges[id]);
-                if (d < costs[v] && w < costs[v]-d) {
-                    costs[v] = d+w;
+            for (const auto [v,id,w] : adj[u]) {
+                const auto sum = static_cast<unsigned long long>(d)+w;
+                if (sum < static_cast<unsigned long long>(costs[v])) {
+                    costs[v] = static_cast<long long>(sum);
                     prev[v] = -1-id;
-                    queue.emplace(costs[v],v);
+                    queue.emplace_back(costs[v],v);
+                    std::push_heap(queue.begin(),queue.end(),greater);
                 }
             }
         }

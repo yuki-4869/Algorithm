@@ -5,11 +5,32 @@ public:
         if (text.empty()) return;
         const auto suffix = atcoder::suffix_array(text,255);
         for (int i = 0; i < static_cast<int>(suffix.size()); ++i) rank_[suffix[i]] = i;
-        table_.push_back(atcoder::lcp_array(text,suffix));
-        const int m = static_cast<int>(table_[0].size());
-        for (int half = 1; half <= m/2; half *= 2) {
+        adjacent_=atcoder::lcp_array(text,suffix);
+        const int m=static_cast<int>(adjacent_.size());
+        const unsigned width=std::bit_ceil(static_cast<unsigned>(std::bit_width(static_cast<unsigned>(m))));
+        block_shift_=std::countr_zero(width);
+        block_mask_=width-1;
+        masks_.resize(m);
+        std::uint32_t candidates=0;
+        std::vector<int> minima;
+        minima.reserve((static_cast<std::size_t>(m)+block_mask_)/width);
+        for(int i=0;i<m;++i){
+            const int pos=i&block_mask_,start=i-pos;
+            if(pos==0)candidates=0;
+            while(candidates!=0){
+                const int last=std::bit_width(candidates)-1;
+                if(adjacent_[start+last]<adjacent_[i])break;
+                candidates^=std::uint32_t{1}<<last;
+            }
+            masks_[i]=candidates|=std::uint32_t{1}<<pos;
+            if(pos==block_mask_||i+1==m)minima.push_back(within_block(start,i));
+        }
+        const int blocks=static_cast<int>(minima.size());
+        if(blocks==0)return;
+        table_.push_back(std::move(minima));
+        for (int half = 1; half <= blocks/2; half *= 2) {
             const auto& prev = table_.back();
-            std::vector<int> row(m-2*half+1);
+            std::vector<int> row(blocks-2*half+1);
             for (int i = 0; i < static_cast<int>(row.size()); ++i) {
                 row[i] = std::min(prev[i],prev[i+half]);
             }
@@ -24,13 +45,26 @@ public:
         if (i == n || j == n) return 0;
         if (i == j) return n-i;
         auto [lo,hi] = std::minmax(rank_[i],rank_[j]);
-        const int level = std::bit_width(static_cast<unsigned>(hi-lo))-1;
-        return std::min(table_[level][lo],table_[level][hi-(1 << level)]);
+        const int end=hi-1,left=lo>>block_shift_,right=end>>block_shift_;
+        if(left==right)return within_block(lo,end);
+        int value=std::min(within_block(lo,((left+1)<<block_shift_)-1),
+                           within_block(right<<block_shift_,end));
+        if(right-left>1){
+            const int level=std::bit_width(static_cast<unsigned>(right-left-1))-1;
+            value=std::min({value,table_[level][left+1],table_[level][right-(1<<level)]});
+        }
+        return value;
     }
 
 private:
-    std::vector<int> rank_;
+    int block_shift_=0,block_mask_=0;
+    std::vector<int> rank_,adjacent_;
+    std::vector<std::uint32_t> masks_;
     std::vector<std::vector<int>> table_;
+    int within_block(int l,int r)const{
+        const auto candidates=masks_[r]&(~std::uint32_t{0}<<(l&block_mask_));
+        return adjacent_[(r&~block_mask_)+std::countr_zero(candidates)];
+    }
 };
 }
 
@@ -38,6 +72,7 @@ std::vector<std::tuple<int,int,int>> enumerate_runs(std::string_view s) {
     if (s.size() >= static_cast<std::size_t>(INT_MAX)) std::abort();
     const int n = static_cast<int>(s.size());
     if (n < 2) return {};
+    if(std::all_of(s.begin()+1,s.end(),[&](char ch){return ch==s.front();}))return {{1,0,n}};
     std::vector<int> text(s.begin(),s.end());
     for (int& symbol : text) symbol = static_cast<unsigned char>(symbol);
     const run_enumerate_detail::Lce forward(text);
@@ -48,14 +83,19 @@ std::vector<std::tuple<int,int,int>> enumerate_runs(std::string_view s) {
     std::vector<std::tuple<int,int,int>> result;
     std::vector<int> stack;
     stack.reserve(n);
+    constexpr int probe=3;
     auto collect = [&](const std::vector<int>& order) {
         stack.clear();
         for (int i = n-1; i >= 0; --i) {
             while (!stack.empty() && order[stack.back()] > order[i]) stack.pop_back();
             if (!stack.empty()) {
                 const int j = stack.back(), period = j-i;
-                const int left = backward.get(n-i,n-j);
-                const int right = forward.get(i,j);
+                const int left_limit=std::min(i,probe),right_limit=std::min(n-j,probe);
+                int left=0,right=0;
+                while(left<left_limit&&s[i-1-left]==s[j-1-left])++left;
+                if(left==probe)left+=backward.get(n-i+left,n-j+left);
+                while(right<right_limit&&s[i+right]==s[j+right])++right;
+                if(right==probe)right+=forward.get(i+right,j+right);
                 if (left+right >= period) result.emplace_back(period,i-left,j+right);
             }
             stack.push_back(i);
@@ -78,7 +118,7 @@ std::vector<std::tuple<int,int,int>> enumerate_runs(std::string_view s) {
 codecfではatcoder/stringを追加で読む。
 
 使える関数一覧
-enumerate_runs(s); // vector<tuple<int,int,int>>: (最小周期,左端,右端) の辞書順 O(N log(N+1)) 時間・領域
+enumerate_runs(s); // vector<tuple<int,int,int>>: (最小周期,左端,右端) の辞書順 O(N log(N+1)) 時間・O(N) 領域
 
 基本の関数
 auto result=enumerate_runs("ababab");

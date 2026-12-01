@@ -11,8 +11,11 @@ std::vector<int> maximum_independent_set(int n, const std::vector<std::pair<int,
         }
     }
     const int left_size = n/2;
+    const int right_size = n-left_size;
     const unsigned left_mask = (1u << left_size)-1;
-    std::vector<unsigned> best_right(1u << (n-left_size));
+    const unsigned count_unit = 1u << right_size;
+    const unsigned right_mask = count_unit-1;
+    std::vector<unsigned> best_right(count_unit);
     for (unsigned mask = 1; mask < best_right.size(); ++mask) {
         const int i = std::countr_zero(mask)+left_size;
         const unsigned rest = mask & (mask-1);
@@ -20,30 +23,29 @@ std::vector<int> maximum_independent_set(int n, const std::vector<std::pair<int,
         best_right[mask] = skip;
         if ((allowed >> i & 1) == 0) continue;
         const unsigned take = (mask ^ rest) |
-                              best_right[rest & ~static_cast<unsigned>(neighbors[i] >> left_size)];
-        if (std::popcount(take) > std::popcount(skip)) best_right[mask] = take;
+                              (best_right[rest & ~static_cast<unsigned>(neighbors[i] >> left_size)] + count_unit);
+        if ((take >> right_size) > (skip >> right_size)) best_right[mask] = take;
     }
 
     std::uint64_t optimum = 0;
     int best_size = 0;
-    auto search = [&](auto&& self, unsigned candidates, unsigned right, unsigned chosen) -> void {
+    auto search = [&](auto&& self, unsigned candidates, unsigned right, unsigned chosen, int count) -> void {
+        const unsigned right_best = best_right[right];
+        const int total = count + static_cast<int>(right_best >> right_size);
+        if (total + std::popcount(candidates) <= best_size) return;
         if (candidates == 0) {
-            const auto full = (std::uint64_t{best_right[right]} << left_size) | chosen;
-            const int size = std::popcount(full);
-            if (size > best_size) {
-                best_size = size;
-                optimum = full;
-            }
+            best_size = total;
+            optimum = (std::uint64_t{right_best & right_mask} << left_size) | chosen;
             return;
         }
         const int v = std::countr_zero(candidates);
         const unsigned rest = candidates & (candidates-1);
-        self(self,rest,right,chosen);
         self(self,rest & ~static_cast<unsigned>(neighbors[v]),
-             right & ~static_cast<unsigned>(neighbors[v] >> left_size),chosen | (1u << v));
+             right & ~static_cast<unsigned>(neighbors[v] >> left_size),chosen | (1u << v),count+1);
+        self(self,rest,right,chosen,count);
     };
     search(search,static_cast<unsigned>(allowed) & left_mask,
-           static_cast<unsigned>(allowed >> left_size),0);
+           static_cast<unsigned>(allowed >> left_size),0,0);
 
     std::vector<int> result;
     for (; optimum != 0; optimum &= optimum-1) result.push_back(std::countr_zero(optimum));

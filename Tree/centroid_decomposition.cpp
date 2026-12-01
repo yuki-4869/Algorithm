@@ -17,6 +17,7 @@ public:
         }
         if(n>0&&degree!=2*(n-1))std::abort();
         vl tree_parent(n,-2),order;
+        order.reserve(n);
         if(n>0){order.push_back(0);tree_parent[0]=-1;}
         for(size_t i=0;i<order.size();++i){
             const ll v=order[i];
@@ -31,7 +32,7 @@ public:
         if(order.size()!=g.size())std::abort();
         n_=n;parent_=vl(n,-1);depth_=vl(n,0);ancestors_=vector<vector<pll>>(n);
         if(n==0)return;
-        vl subtree(n);
+        vector<int> subtree(n),largest_child(n),distance(n);
         vector<char> removed(n);
         vector<tuple<ll,ll,ll>> tasks{{0,-1,0}};
         while(!tasks.empty()){
@@ -39,28 +40,31 @@ public:
             order.clear();order.push_back(start);tree_parent[start]=-1;
             for(size_t i=0;i<order.size();++i){
                 const ll v=order[i];
+                subtree[v]=1;
+                largest_child[v]=0;
+                distance[v]=-1;
                 for(ll u:g[v])if(!removed[u]&&u!=tree_parent[v]){
                     tree_parent[u]=v;order.push_back(u);
                 }
             }
-            const ll component_size=static_cast<ll>(order.size());
+            const int component_size=static_cast<int>(order.size());
             ll center=-1;
             for(auto it=order.rbegin();it!=order.rend();++it){
                 const ll v=*it;
-                subtree[v]=1;
-                ll largest=0;
-                for(ll u:g[v])if(!removed[u]&&tree_parent[u]==v){
-                    subtree[v]+=subtree[u];largest=max(largest,subtree[u]);
-                }
-                largest=max(largest,component_size-subtree[v]);
+                const int largest=max(largest_child[v],component_size-subtree[v]);
                 if(largest<=component_size/2)center=v;
+                const ll p=tree_parent[v];
+                if(p!=-1){
+                    subtree[p]+=subtree[v];
+                    largest_child[p]=max(largest_child[p],subtree[v]);
+                }
             }
             parent_[center]=above;depth_[center]=level;
-            vector<tuple<ll,ll,ll>> walk{{center,-1,0}};
-            while(!walk.empty()){
-                auto [v,p,d]=walk.back();walk.pop_back();
-                ancestors_[v].emplace_back(center,d);
-                for(ll u:g[v])if(!removed[u]&&u!=p)walk.emplace_back(u,v,d+1);
+            int d=0;
+            for(ll v=center;v!=-1;v=tree_parent[v])distance[v]=d++;
+            for(ll v:order){
+                if(distance[v]==-1)distance[v]=distance[tree_parent[v]]+1;
+                ancestors_[v].emplace_back(center,distance[v]);
             }
             removed[center]=true;
             for(ll u:g[center])if(!removed[u])tasks.emplace_back(u,center,level+1);

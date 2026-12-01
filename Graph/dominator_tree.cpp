@@ -23,10 +23,19 @@ std::vector<int> dominator_tree(const std::vector<std::vector<int>>& graph, int 
     }
 
     const int count = static_cast<int>(vertex.size());
-    std::vector<std::vector<int>> pred(count), bucket(count);
+    std::vector<std::size_t> offset(static_cast<std::size_t>(count)+1);
     for (int u = 0; u < n; ++u) if (index[u] != 0) {
-        for (int v : graph[u]) pred[index[v]].push_back(index[u]);
+        for (int v : graph[u]) ++offset[index[v]+1];
     }
+    std::partial_sum(offset.begin(),offset.end(),offset.begin());
+    std::vector<int> pred(offset.back());
+    {
+        auto cursor=offset;
+        for (int u=0;u<n;++u) if (index[u]!=0) {
+            for (int v : graph[u]) pred[cursor[index[v]]++]=index[u];
+        }
+    }
+    std::vector<int> bucket(count), bucket_next(count);
     std::vector<int> semi(count), label(count), ancestor(count), idom(count), path;
     std::iota(semi.begin(), semi.end(), 0);
     std::iota(label.begin(), label.end(), 0);
@@ -47,15 +56,16 @@ std::vector<int> dominator_tree(const std::vector<std::vector<int>>& graph, int 
     };
 
     for (int i = count-1; i >= 2; --i) {
-        for (int u : pred[i]) semi[i] = std::min(semi[i], semi[eval(u)]);
-        bucket[semi[i]].push_back(i);
+        for (auto j=offset[i];j<offset[i+1];++j) semi[i] = std::min(semi[i], semi[eval(pred[j])]);
+        bucket_next[i]=bucket[semi[i]];
+        bucket[semi[i]]=i;
         const int p = parent[i];
         ancestor[i] = p;
-        for (int v : bucket[p]) {
+        for (int v=bucket[p];v!=0;v=bucket_next[v]) {
             const int u = eval(v);
             idom[v] = semi[u] < semi[v] ? u : p;
         }
-        bucket[p].clear();
+        bucket[p]=0;
     }
     for (int i = 2; i < count; ++i) {
         if (idom[i] != semi[i]) idom[i] = idom[idom[i]];

@@ -1,20 +1,32 @@
 unsigned __int128 rectangle_union_area(const vector<tu4>& rectangles){
     if(rectangles.size()>static_cast<size_t>(INT_MAX))std::abort();
-    struct Event{ll x,down,up;int delta;};
+    struct Event{ll x;std::uint32_t down,up;int delta;};
     vector<Event> events;
     vl ys;
-    for(auto [left,down,right,up]:rectangles){
-        if(left>right||down>up)std::abort();
-        if(left==right||down==up)continue;
-        events.push_back({left,down,up,1});
-        events.push_back({right,down,up,-1});
-        ys.push_back(down);
-        ys.push_back(up);
+    {
+        vector<pair<ll,std::uint32_t>> endpoints;
+        for(auto [left,down,right,up]:rectangles){
+            if(left>right||down>up)std::abort();
+            if(left==right||down==up)continue;
+            const auto id=static_cast<std::uint32_t>(endpoints.size());
+            events.push_back({left,id,id+1,1});
+            events.push_back({right,id,id+1,-1});
+            endpoints.emplace_back(down,id);
+            endpoints.emplace_back(up,id+1);
+        }
+        if(events.empty())return 0;
+        sort(endpoints.begin(),endpoints.end());
+        vector<std::uint32_t> ranks(endpoints.size());
+        for(auto [y,id]:endpoints){
+            if(ys.empty()||ys.back()!=y)ys.push_back(y);
+            ranks[id]=static_cast<std::uint32_t>(ys.size()-1);
+        }
+        for(auto& event:events){
+            event.down=ranks[event.down];
+            event.up=ranks[event.up];
+        }
     }
-    if(events.empty())return 0;
     sort(events.begin(),events.end(),[](const Event& a,const Event& b){return a.x<b.x;});
-    sort(ys.begin(),ys.end());
-    ys.erase(unique(ys.begin(),ys.end()),ys.end());
 
     struct Node{unsigned long long length=0;int cover=0;};
     vector<Node> tree(4*(ys.size()-1));
@@ -27,7 +39,7 @@ unsigned __int128 rectangle_union_area(const vector<tu4>& rectangles){
             if(ql<mid)self(self,2*v,l,mid,ql,qr,delta);
             if(mid<qr)self(self,2*v+1,mid,r,ql,qr,delta);
         }
-        if(node.cover>0)node.length=static_cast<unsigned long long>(LL(ys[r])-ys[l]);
+        if(node.cover>0)node.length=static_cast<unsigned long long>(ys[r])-static_cast<unsigned long long>(ys[l]);
         else if(r-l==1)node.length=0;
         else node.length=tree[2*v].length+tree[2*v+1].length;
     };
@@ -35,11 +47,10 @@ unsigned __int128 rectangle_union_area(const vector<tu4>& rectangles){
     unsigned __int128 area=0;
     ll prev_x=events.front().x;
     for(const auto& [x,down,up,delta]:events){
-        area+=static_cast<unsigned __int128>(LL(x)-prev_x)*tree[1].length;
+        const auto width=static_cast<unsigned long long>(x)-static_cast<unsigned long long>(prev_x);
+        area+=static_cast<unsigned __int128>(width)*tree[1].length;
         prev_x=x;
-        const size_t ql=lower_bound(ys.begin(),ys.end(),down)-ys.begin();
-        const size_t qr=lower_bound(ys.begin(),ys.end(),up)-ys.begin();
-        update(update,1,0,ys.size()-1,ql,qr,delta);
+        update(update,1,0,ys.size()-1,down,up,delta);
     }
     return area;
 }
@@ -50,7 +61,7 @@ unsigned __int128 rectangle_union_area(const vector<tu4>& rectangles){
 端点はllの全範囲。幅または高さが0の長方形は面積に寄与しない。
 左右・上下が逆、または長方形の個数がINT_MAXを超えるとメッセージなしで停止する。
 重複する領域は1回だけ数える。空入力の面積は0。入力は変更しない。
-基本テンプレートのll・LL・vl・tu4を使う。追加include・ACLの機能は不要。
+基本テンプレートのll・vl・tu4を使う。追加include・ACLの機能は不要。
 返り値は符号なし128 bit整数。llに収まる場合は変換して出力できる。
 
 使える関数一覧

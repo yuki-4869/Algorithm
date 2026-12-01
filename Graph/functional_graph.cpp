@@ -10,18 +10,16 @@ struct FunctionalGraph{
     to=_to; n=to.size();
     indeg.assign(n,0);
     rev.assign(n,{});
+    rep(v,n)++indeg[to[v]];
+    rep(v,n)rev[v].reserve(indeg[v]);
+    rep(v,n)rev[to[v]].pb(v);
 
-    rep(v,n){
-      indeg[to[v]]++;
-      rev[to[v]].pb(v);
-    }
-
-    queue<ll> q;
-    rep(v,n) if(indeg[v]==0) q.push(v);
-
-    while(!q.empty()){
-      ll v=q.front(); q.pop();
-      if(--indeg[to[v]]==0) q.push(to[v]);
+    vl order;
+    order.reserve(n);
+    rep(v,n)if(indeg[v]==0)order.push_back(v);
+    for(size_t i=0;i<order.size();++i){
+      const ll u=to[order[i]];
+      if(--indeg[u]==0)order.push_back(u);
     }
 
     on_cycle.assign(n,false);
@@ -52,20 +50,12 @@ struct FunctionalGraph{
       cid++;
     }
 
-    queue<ll> qq;
-    rep(v,n) if(on_cycle[v]) qq.push(v);
-
-    while(!qq.empty()){
-      ll v=qq.front(); qq.pop();
-
-      for(ll u:rev[v]){
-        if(dist[u]!=-1) continue;
-        dist[u]=dist[v]+1;
-        cycle_id[u]=cycle_id[v];
-        root_cycle[u]=root_cycle[v];
-        root_pos[u]=root_pos[v];
-        qq.push(u);
-      }
+    for(auto it=order.rbegin();it!=order.rend();++it){
+      const ll v=*it,u=to[v];
+      dist[v]=dist[u]+1;
+      cycle_id[v]=cycle_id[u];
+      root_cycle[v]=root_cycle[u];
+      root_pos[v]=root_pos[u];
     }
   }
 

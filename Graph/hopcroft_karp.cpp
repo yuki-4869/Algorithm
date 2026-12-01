@@ -80,6 +80,20 @@ public:
     }
     int max_matching(){
         if(solved_||cardinality_==std::min(n_left_,n_right_)){solved_=true;return cardinality_;}
+        if(cardinality_==0){
+            for(int u=0;u<n_left_&&cardinality_<n_right_;++u){
+                for(int v:graph_[u])if(right_[v]==-1){
+                    left_[u]=v;
+                    right_[v]=u;
+                    ++cardinality_;
+                    break;
+                }
+            }
+            if(cardinality_==0||cardinality_==std::min(n_left_,n_right_)){
+                solved_=true;
+                return cardinality_;
+            }
+        }
         std::vector<int>dist(n_left_),queue,path;
         std::vector<std::size_t>next_edge(n_left_);
         queue.reserve(n_left_);

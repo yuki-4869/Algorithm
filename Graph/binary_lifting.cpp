@@ -6,26 +6,40 @@ struct BinaryLifting{
     function<T(T,T)> op;
 
     BinaryLifting(vector<ll> f,vector<T> a,T e,function<T(T,T)> op)
-        :n(f.size()),e(e),op(op){
-        to.assign(LOG,vector<ll>(n));
-        dat.assign(LOG,vector<T>(n));
-        to[0]=f;dat[0]=a;
-
-        for(ll k=1;k<LOG;k++)for(ll v=0;v<n;v++){
-            to[k][v]=to[k-1][to[k-1][v]];
-            dat[k][v]=op(dat[k-1][v],dat[k-1][to[k-1][v]]);
+        :n(f.size()),e(e),op(std::move(op)){
+        to.reserve(LOG);dat.reserve(LOG);
+        to.push_back(std::move(f));dat.push_back(std::move(a));
+        for(ll k=1;k<LOG;k++){
+            const auto& previous_to=to.back();
+            const auto& previous_dat=dat.back();
+            auto& row_to=to.emplace_back(n);
+            auto& row_dat=dat.emplace_back(n);
+            for(ll v=0;v<n;v++){
+                const ll half=previous_to[v];
+                row_to[v]=previous_to[half];
+                row_dat[v]=this->op(previous_dat[v],previous_dat[half]);
+            }
         }
     }
 
     pair<ll,T> query(ll v,unsigned long long k){
         T res=e;
-        for(ll i=0;i<LOG;i++)if(k>>i&1){
+        for(;k;k&=k-1){
+            const int i=std::countr_zero(k);
+            if(i>=LOG)break;
             res=op(res,dat[i][v]);
             v=to[i][v];
         }
         return {v,res};
     }
-    ll jump(ll v,unsigned long long k){return query(v,k).first;}
+    ll jump(ll v,unsigned long long k){
+        for(;k;k&=k-1){
+            const int i=std::countr_zero(k);
+            if(i>=LOG)break;
+            v=to[i][v];
+        }
+        return v;
+    }
     T prod(ll v,unsigned long long k){return query(v,k).second;}
 };
 
@@ -33,7 +47,8 @@ struct BinaryLifting{
 細かい注意点
 0-indexed。to[v]は1回移動先、cost[v]はその移動の集約値。同じ長さの配列を渡す。
 全移動先は0..N-1。opは結合則を満たし、eは単位元。非可換な演算にも対応。
-kはunsigned long long。64段を固定で走査するため、構築O(N)、各照会O(1)。
+kはunsigned long long。構築は64段でO(N)。各照会はkの立っているビットだけを処理する。
+jumpは移動先のみ参照し、opを呼ばない。
 
 使える関数一覧
 BinaryLifting<T> db(to,cost,e,op); // 構築 O(N)

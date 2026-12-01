@@ -15,7 +15,40 @@ FPSMint bostan_mori(FPS numerator,FPS denominator,ll n){
         if(n<(ll)quotient.size())answer+=quotient[n];
         numerator=move(remainder);
     }
+    FPSVector p,q,even;
     while(n&&!numerator.empty()){
+        if constexpr(std::is_same_v<FPSMint,atcoder::modint998244353>){
+            if(min(numerator.size(),denominator.size())>60){
+                const auto q_size=denominator.size();
+                fps_detail::require(q_size<=(1u<<22));
+                const auto size=std::bit_ceil(2*q_size-1);
+                const auto p_size=numerator.size()+q_size-1;
+                p.assign(numerator.begin(),numerator.end());
+                q.assign(denominator.begin(),denominator.end());
+                p.resize(size);
+                q.resize(size);
+                even.resize(size/2);
+                atcoder::internal::butterfly(p);
+                atcoder::internal::butterfly(q);
+                for(size_t i=0;i<size;i+=2){
+                    even[i/2]=q[i]*q[i+1];
+                    p[i]*=q[i+1];
+                    p[i+1]*=q[i];
+                }
+                atcoder::internal::butterfly_inv(p);
+                atcoder::internal::butterfly_inv(even);
+                const auto inverse=FPSMint(size).inv();
+                const auto even_inverse=inverse+inverse;
+                const size_t parity=n&1;
+                numerator.resize((p_size+1-parity)/2);
+                for(size_t i=0;i<numerator.size();++i)numerator[i]=p[2*i+parity]*inverse;
+                for(size_t i=0;i<q_size;++i)denominator[i]=even[i]*even_inverse;
+                numerator.shrink();
+                denominator.shrink();
+                n>>=1;
+                continue;
+            }
+        }
         FPS opposite=denominator;
         for(ll i=1;i<(ll)opposite.size();i+=2)opposite[i]=-opposite[i];
         FPS first=numerator*opposite,second=denominator*opposite;
@@ -45,16 +78,18 @@ FPSMint linear_recurrence(const FPSVector& initial,const FPSVector& coefficients
 FPSVector berlekamp_massey(const FPSVector& sequence){
     FPSVector current={1},previous={1};
     ll order=0,gap=1;
-    FPSMint last=1;
+    FPSMint last_inverse=1;
     for(ll n=0;n<(ll)sequence.size();n++){
         FPSMint discrepancy=sequence[n];
         for(ll i=1;i<=order;i++)discrepancy+=current[i]*sequence[n-i];
         if(discrepancy==FPSMint(0)){gap++;continue;}
-        FPSVector saved=current;
-        FPSMint scale=discrepancy/last;
+        const bool grows=2*order<=n;
+        FPSVector saved;
+        if(grows)saved=current;
+        FPSMint scale=discrepancy*last_inverse;
         if(current.size()<previous.size()+gap)current.resize(previous.size()+gap);
         for(ll i=0;i<(ll)previous.size();i++)current[i+gap]-=scale*previous[i];
-        if(2*order<=n){order=n+1-order;previous=move(saved);last=discrepancy;gap=1;}
+        if(grows){order=n+1-order;previous=move(saved);last_inverse=discrepancy.inv();gap=1;}
         else gap++;
     }
     current.resize(order+1);

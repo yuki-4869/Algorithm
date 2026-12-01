@@ -6,51 +6,65 @@ struct ManhattanMSTResult {
 ManhattanMSTResult manhattan_mst(const std::vector<std::pair<long long,long long>>& points) {
     if (points.size() > static_cast<std::size_t>(INT_MAX)) std::abort();
     const int n = static_cast<int>(points.size());
-    std::vector<std::pair<__int128,__int128>> rotated(points.begin(), points.end());
-    std::vector<std::tuple<__int128,int,int>> candidates;
-    std::vector<int> order(n);
-    std::iota(order.begin(), order.end(), 0);
-    for (int direction = 0; direction < 4; ++direction) {
-        std::sort(order.begin(), order.end(), [&](int u, int v) {
-            auto [xu,yu] = rotated[u];
-            auto [xv,yv] = rotated[v];
-            return std::pair{xu+yu,u} < std::pair{xv+yv,v};
-        });
-        std::map<__int128,int> sweep;
-        for (int u : order) {
-            auto [xu,yu] = rotated[u];
-            auto it = sweep.lower_bound(-yu);
-            while (it != sweep.end()) {
-                const int v = it->second;
-                auto [xv,yv] = rotated[v];
-                if (xu-xv < yu-yv) break;
-                candidates.emplace_back(xu-xv+yu-yv,u,v);
-                it = sweep.erase(it);
+    bool narrow=true;
+    constexpr long long bound=LLONG_MAX/4;
+    for (auto [x,y] : points) {
+        if (x < -bound || x > bound || y < -bound || y > bound) {
+            narrow=false;
+            break;
+        }
+    }
+    auto build=[&]<class Coordinate>() -> ManhattanMSTResult {
+        std::vector<std::pair<Coordinate,Coordinate>> rotated(points.begin(), points.end());
+        std::vector<std::tuple<Coordinate,int,int>> candidates;
+        candidates.reserve(n);
+        std::vector<std::pair<Coordinate,int>> order(n);
+        for (int direction=0;direction<4;++direction) {
+            for (int u=0;u<n;++u) order[u]={rotated[u].first+rotated[u].second,u};
+            std::sort(order.begin(),order.end());
+            std::map<Coordinate,int> sweep;
+            for (const auto& entry : order) {
+                const int u=entry.second;
+                const auto [xu,yu]=rotated[u];
+                auto it=sweep.lower_bound(-yu);
+                while(it!=sweep.end()){
+                    const int v=it->second;
+                    const auto [xv,yv]=rotated[v];
+                    const Coordinate dx=xu-xv,dy=yu-yv;
+                    if(dx<dy)break;
+                    candidates.emplace_back(dx+dy,u,v);
+                    it=sweep.erase(it);
+                }
+                sweep.insert_or_assign(it,-yu,u);
             }
-            sweep[-yu] = u;
+            for(auto& [x,y]:rotated){
+                if(direction&1)x=-x;
+                else std::swap(x,y);
+            }
         }
-        for (auto& [x,y] : rotated) {
-            if (direction & 1) x = -x;
-            else std::swap(x,y);
+        std::sort(candidates.begin(),candidates.end());
+        atcoder::dsu components(n);
+        ManhattanMSTResult result;
+        if(n>0)result.edges.reserve(n-1);
+        for(auto [cost,u,v]:candidates){
+            const int a=components.leader(u),b=components.leader(v);
+            if(a==b)continue;
+            components.merge(a,b);
+            result.weight+=cost;
+            result.edges.emplace_back(u,v);
+            if(result.edges.size()==static_cast<std::size_t>(n-1))break;
         }
-    }
-    std::sort(candidates.begin(), candidates.end());
-    atcoder::dsu components(n);
-    ManhattanMSTResult result;
-    if (n > 0) result.edges.reserve(n-1);
-    for (auto [cost,u,v] : candidates) {
-        if (components.same(u,v)) continue;
-        components.merge(u,v);
-        result.weight += cost;
-        result.edges.emplace_back(u,v);
-    }
-    return result;
+        return result;
+    };
+    if(narrow)return build.template operator()<long long>();
+    return build.template operator()<__int128>();
 }
 
 /*
 細かい注意点
 頂点番号は入力順の0-indexed。重複座標・負座標にも対応。空入力の重みは0。
-座標はlong long。座標変換・辺の重み・総和は__int128で扱う。点数はINT_MAX以下。
+座標はlong long。座標変換と辺重みは値域に応じて64ビットまたは128ビットで計算し、総和は__int128で返す。
+点数はINT_MAX以下。
 codecfではatcoder/dsuを追加で読む。
 
 使える関数一覧

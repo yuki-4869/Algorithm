@@ -5,25 +5,21 @@ template<class T> struct CartesianTree {
     CartesianTree() : root(0) {}
     CartesianTree(const vector<T>& v) :
     root(0), par(v.size(), -1), left(v.size(), -1), right(v.size(), -1) {
-        vector<int> st(v.size(), 0);
-        int top = 0;
         for (int i = 1; i < v.size(); ++i) {
-            if (v[st[top]] > v[i]) {
-                while (top >= 1 && v[st[top - 1]] > v[i]) --top;
-                left[i] = st[top];
-                par[left[i]] = i;
-                if (top == 0) {
-                    root = i;
-                } else {
-                    par[i] = st[top - 1];
-                    right[par[i]] = i;
-                }
-                st[top] = i;
-            } else {
-                par[i] = st[top];
-                right[par[i]] = i;
-                st[++top] = i;
+            int p=i-1;
+            if(v[p]>v[i]){
+                int last;
+                do{
+                    last=p;
+                    p=par[p];
+                }while(p!=-1&&v[p]>v[i]);
+                left[i]=last;
+                par[last]=i;
             }
+            if(p!=-1){
+                par[i]=p;
+                right[p]=i;
+            }else root=i;
         }
     }
 };

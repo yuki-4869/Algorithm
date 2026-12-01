@@ -6,24 +6,33 @@ namespace cycle_detection_detail {
     template<bool directed>
     optional<GraphCycle> find_cycle(int n,const vector<pair<int,int>>& edges){
         if(n<0||edges.size()>size_t(INT_MAX))std::abort();
-        vector<vector<pair<int,int>>> adj(n);
+        vector<size_t> offset(static_cast<size_t>(n)+1);
         for(int i=0;i<int(edges.size());++i){
             auto [u,v]=edges[i];
             if(u<0||u>=n||v<0||v>=n)std::abort();
-            adj[u].emplace_back(v,i);
-            if constexpr(!directed)adj[v].emplace_back(u,i);
+            ++offset[u+1];
+            if constexpr(!directed)++offset[v+1];
         }
+        std::partial_sum(offset.begin(),offset.end(),offset.begin());
+        vector<pair<int,int>> adj(offset.back());
+        auto next=offset;
+        for(int i=0;i<int(edges.size());++i){
+            auto [u,v]=edges[i];
+            adj[next[u]++]={v,i};
+            if constexpr(!directed)adj[next[v]++]={u,i};
+        }
+        next=offset;
         vector<char> state(n,0);
-        vector<int> parent(n,-1),parent_edge(n,-1),next(n,0),stack;
+        vector<int> parent(n,-1),parent_edge(n,-1),stack;
         for(int s=0;s<n;++s){
             if(state[s])continue;
             state[s]=1;stack.push_back(s);
             while(!stack.empty()){
                 int u=stack.back();
-                if(next[u]==int(adj[u].size())){
+                if(next[u]==offset[u+1]){
                     state[u]=2;stack.pop_back();continue;
                 }
-                auto [v,e]=adj[u][next[u]++];
+                auto [v,e]=adj[next[u]++];
                 if constexpr(!directed){if(e==parent_edge[u])continue;}
                 if(state[v]==2)continue;
                 if(state[v]==1){

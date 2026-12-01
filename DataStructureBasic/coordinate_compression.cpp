@@ -151,7 +151,31 @@ public:
 
 template<class T,class Compare=std::less<T>>
 std::vector<int> zip(const std::vector<T>& a,Compare compare=Compare{}) {
-    return Zip<T,Compare>(a,std::move(compare)).zip_exact(a);
+    static_assert(std::is_copy_constructible_v<Compare>);
+    std::vector<int> ranks(a.size());
+    if(a.empty())return ranks;
+    auto assign_ranks=[&](auto position){
+        int rank=0;
+        auto prev=position(std::size_t{0});
+        for(std::size_t i=1;i<a.size();++i){
+            const auto next=position(i);
+            if(compare(a[prev],a[next])){
+                if(rank==std::numeric_limits<int>::max()-1)std::abort();
+                ++rank;
+            }
+            ranks[next]=rank;
+            prev=next;
+        }
+    };
+    if(std::is_sorted(a.begin(),a.end(),compare)){
+        assign_ranks([](std::size_t i){return i;});
+    }else{
+        std::vector<std::size_t> order(a.size());
+        std::iota(order.begin(),order.end(),std::size_t{0});
+        std::sort(order.begin(),order.end(),[&](std::size_t i,std::size_t j){return compare(a[i],a[j]);});
+        assign_ranks([&](std::size_t i){return order[i];});
+    }
+    return ranks;
 }
 
 template<class X,class Y,class CompareX=std::less<X>,class CompareY=std::less<Y>>
@@ -161,11 +185,11 @@ std::vector<std::pair<int,int>> zip2d(const std::vector<std::pair<X,Y>>& a,
     std::vector<Y> y;
     x.reserve(a.size()); y.reserve(a.size());
     for (const auto& [p,q]:a) { x.push_back(p); y.push_back(q); }
-    const Zip<X,CompareX> zx(x,std::move(cx));
-    const Zip<Y,CompareY> zy(y,std::move(cy));
+    const auto x_ranks=coordinate_zip::zip(x,std::move(cx));
+    const auto y_ranks=coordinate_zip::zip(y,std::move(cy));
     std::vector<std::pair<int,int>> result;
     result.reserve(a.size());
-    for (const auto& [p,q]:a) result.emplace_back(zx.index(p),zy.index(q));
+    for(std::size_t i=0;i<a.size();++i)result.emplace_back(x_ranks[i],y_ranks[i]);
     return result;
 }
 }
