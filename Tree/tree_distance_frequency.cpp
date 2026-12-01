@@ -74,14 +74,20 @@ std::vector<long long> tree_distance_frequency(const graph& g) {
     return result;
 }
 
+template<class Entry> requires std::same_as<Entry,pll>
+std::vector<long long> tree_distance_frequency(const vector<vector<Entry>>& g){
+    if(g.size()>(1u<<23))std::abort();
+    return tree_distance_frequency(centroid_decomposition_detail::unweighted_tree(g));
+}
+
 /*
 細かい注意点
-0始まり・重みなし無向木。両方向に各辺を1回登録する。N<=2^23、空の木に対応。
+0始まりの無向木。graph/Graphを渡せる。Graphの重みは使わず、距離は辺数で数える。両方向に各辺を1回登録する。N<=2^23、空の木に対応。
 centroid_decomposition.cppを先に貼る。codecfではatcoder/convolutionを追加。
 長さNの結果で、添字dが距離dの異なる無順序頂点対の数。添字0は0。
 
 使える関数一覧
-tree_distance_frequency(g); // vector<long long>: 距離別の頂点対数
+tree_distance_frequency(g); // vector<long long>: graph/Graphの距離別頂点対数
                             // 時間O(N log^2(N+2))、追加領域O(N log(N+2))
 
 基本の関数
@@ -92,4 +98,6 @@ graph path(101);
 for(int v=1;v<101;++v){path[v-1].push_back(v);path[v].push_back(v-1);}
 auto path_count=tree_distance_frequency(path);
 if(path_count[65]!=36||path_count[100]!=1)std::abort();
+Graph weighted={{{1,7}},{{0,7},{2,-1}},{{1,-1}}};
+assert((tree_distance_frequency(weighted)==vl{0,2,1}));
 */
