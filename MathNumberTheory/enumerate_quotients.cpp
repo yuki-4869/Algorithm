@@ -1,11 +1,19 @@
 template<class F>
 void enumerate_quotients(uint64_t n,F&& visit){
-    for(uint64_t l=1;l<=n;){
+    auto emit=[&](uint64_t left,uint64_t right,uint64_t quotient){visit(left,right,quotient);};
+    for(uint64_t l=1;l<=n;++l){
         uint64_t quotient=n/l;
-        uint64_t r=n/quotient;
-        visit(l,r,quotient);
-        if(r==n)break;
-        l=r+1;
+        if(quotient>=l){
+            emit(l,l,quotient);
+            continue;
+        }
+        for(;quotient>1;--quotient){
+            const uint64_t r=n/quotient;
+            emit(l,r,quotient);
+            l=r+1;
+        }
+        emit(l,n,1);
+        return;
     }
 }
 

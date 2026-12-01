@@ -34,24 +34,13 @@ struct Mo {
             (int)(n / max(1.0, sqrt((double)q)))
         );
 
-        sort(
-            order.begin(),
-            order.end(),
-            [&](int a, int b) {
-                int block_a = left[a] / block_size;
-                int block_b = left[b] / block_size;
-
-                if (block_a != block_b) {
-                    return block_a < block_b;
-                }
-
-                if (block_a & 1) {
-                    return right[a] > right[b];
-                } else {
-                    return right[a] < right[b];
-                }
-            }
-        );
+        vector<std::uint64_t> key(q);
+        for(int i=0;i<q;++i){
+            const unsigned block=left[i]/block_size;
+            const auto end=static_cast<std::uint32_t>(right[i]);
+            key[i]=(std::uint64_t(block)<<32)|(block&1?~end:end);
+        }
+        sort(order.begin(),order.end(),[&](int a,int b){return key[a]<key[b];});
     }
 
     template<

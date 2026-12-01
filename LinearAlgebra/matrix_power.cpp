@@ -404,6 +404,12 @@ public:
         matrix_power_detail::require(cols_ == rhs.rows_);
         SemiringMatrix result(rows_, rhs.cols_);
         if (rows_ == 0 || cols_ == 0 || rhs.cols_ == 0) return result;
+        if constexpr (std::is_same_v<Ops, matrix_power_detail::Boolean>) {
+            if (rhs.cols_ >= 64 && rows_ >= 8) {
+                multiply_boolean(rhs, result);
+                return result;
+            }
+        }
         const auto additive_identity = zero();
         for (size_type i = 0; i < rows_; ++i) {
             const auto* lhs_row = (*this)[i];
@@ -426,7 +432,14 @@ public:
         for (size_type i = 0; i < rows_; ++i) {
             const auto* row = (*this)[i];
             for (size_type j = 0; j < cols_; ++j) {
-                result[i] = Ops::add(result[i], Ops::mul(row[j], v[j]));
+                if constexpr (std::is_same_v<Ops, matrix_power_detail::Boolean>) {
+                    if (row[j] && v[j]) {
+                        result[i] = one();
+                        break;
+                    }
+                } else {
+                    result[i] = Ops::add(result[i], Ops::mul(row[j], v[j]));
+                }
             }
         }
         return result;
@@ -445,6 +458,46 @@ public:
     }
 
 private:
+    void multiply_boolean(const SemiringMatrix& rhs, SemiringMatrix& result) const {
+        constexpr size_type word_bits = 64;
+        const size_type words = 1 + (rhs.cols_ - 1) / word_bits;
+        std::vector<std::uint64_t> packed, bits;
+        for (size_type i = 0; i < rows_; ++i) {
+            const auto* row = (*this)[i];
+            auto* output = result[i];
+            std::array<size_type, 4> sparse;
+            size_type count=0, column=0;
+            for(;column<cols_;++column)if(row[column]){
+                if(count==sparse.size())break;
+                sparse[count++]=column;
+            }
+            if(column==cols_){
+                for(size_type t=0;t<count;++t){
+                    const auto* other=rhs[sparse[t]];
+                    for(size_type j=0;j<rhs.cols_;++j)output[j]|=other[j]!=0;
+                }
+                continue;
+            }
+            if(packed.empty()){
+                packed.resize(matrix_power_detail::area(cols_, words));
+                bits.resize(words);
+                for(size_type r=0;r<cols_;++r){
+                    const auto* other=rhs[r];
+                    auto* block=packed.data()+r*words;
+                    for(size_type j=0;j<rhs.cols_;++j)
+                        block[j/word_bits]|=std::uint64_t(other[j]!=0)<<(j%word_bits);
+                }
+            }
+            std::fill(bits.begin(), bits.end(), 0);
+            for (size_type k = 0; k < cols_; ++k) if (row[k]) {
+                const auto* other = packed.data() + k * words;
+                for (size_type b = 0; b < words; ++b) bits[b] |= other[b];
+            }
+            for (size_type j = 0; j < rhs.cols_; ++j) {
+                output[j] = (bits[j / word_bits] >> (j % word_bits)) & 1;
+            }
+        }
+    }
     size_type rows_, cols_;
     std::vector<value_type> data_;
 };
@@ -498,6 +551,7 @@ MatrixMod<Mod>は2<=Mod<=2^30、合成数可。A[i][j]とベクトルには0以�
 構築後に符号付き整数を代入するにはsetを使う。添字と要素の範囲は呼び出し側で守る。
 MatrixMinPlusの未到達値はzero()。有限値の加算結果はlong longの範囲でzero()未満。
 MatrixBoolの値型はuint8_t。行列・ベクトルの値は0または1。
+MatrixBoolの積は、右辺の行を必要に応じて64ビット単位に詰めて論理和を取る。
 SemiringMatrix<Ops>ではvalue_typeはbool以外。半環のzero、one、add、mulと要素の等値比較を用意する。
 pow_sum(k)の和は0<=i<k。k=0では単位行列と零行列を返す。
 次元や法の不一致・前計算範囲外・検出したオーバーフローではメッセージを出さず停止する。

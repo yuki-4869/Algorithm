@@ -1,32 +1,37 @@
 vector<pll> convex_hull(vector<pll> points,bool keep_collinear=false){
-    for(auto [x,y]:points)if(x<-1000000000000000000LL||x>1000000000000000000LL||y<-1000000000000000000LL||y>1000000000000000000LL)std::abort();
-    sort(points.begin(),points.end());
+    bool narrow=true;
+    for(auto [x,y]:points){
+        if(x<-1000000000000000000LL||x>1000000000000000000LL||y<-1000000000000000000LL||y>1000000000000000000LL)std::abort();
+        narrow=narrow&&(x>=-1000000000LL&&x<=1000000000LL&&y>=-1000000000LL&&y<=1000000000LL);
+    }
+    if(!is_sorted(points.begin(),points.end()))sort(points.begin(),points.end());
     points.erase(unique(points.begin(),points.end()),points.end());
     if(points.size()<=2)return points;
-    auto turn=[](const pll&a,const pll&b,const pll&c)->LL{
-        return (LL(b.first)-a.first)*(LL(c.second)-a.second)-(LL(b.second)-a.second)*(LL(c.first)-a.first);
+    auto build=[&]<class Coordinate>() -> vector<pll> {
+        auto turn=[](const pll&a,const pll&b,const pll&c)->Coordinate{
+            return (Coordinate(b.first)-a.first)*(Coordinate(c.second)-a.second)
+                 - (Coordinate(b.second)-a.second)*(Coordinate(c.first)-a.first);
+        };
+        if(keep_collinear&&all_of(points.begin()+1,points.end()-1,[&](const pll& p){
+            return turn(points.front(),points.back(),p)==0;
+        }))return std::move(points);
+        vector<pll> hull;
+        auto append=[&](const pll& p,size_t first){
+            while(hull.size()-first>=2){
+                const auto cross=turn(hull[hull.size()-2],hull.back(),p);
+                if(cross>0||(keep_collinear&&cross==0))break;
+                hull.pop_back();
+            }
+            hull.push_back(p);
+        };
+        for(const auto& p:points)append(p,0);
+        const size_t upper_start=hull.size()-1;
+        for(auto it=points.rbegin()+1;it!=points.rend();++it)append(*it,upper_start);
+        hull.pop_back();
+        return hull;
     };
-    bool collinear=true;
-    for(const auto&p:points)if(turn(points.front(),points.back(),p)!=0){collinear=false;break;}
-    if(collinear){
-        if(keep_collinear)return points;
-        return {points.front(),points.back()};
-    }
-    vector<pll> lower,upper;
-    auto append=[&](vector<pll>&chain,const pll&p){
-        while(chain.size()>=2){
-            LL cross=turn(chain[chain.size()-2],chain.back(),p);
-            if(cross>0||(keep_collinear&&cross==0))break;
-            chain.pop_back();
-        }
-        chain.push_back(p);
-    };
-    for(const auto&p:points)append(lower,p);
-    for(auto it=points.rbegin();it!=points.rend();++it)append(upper,*it);
-    lower.pop_back();
-    upper.pop_back();
-    lower.insert(lower.end(),upper.begin(),upper.end());
-    return lower;
+    if(narrow)return build.template operator()<ll>();
+    return build.template operator()<LL>();
 }
 
 /*
@@ -37,6 +42,7 @@ ll,LL,pllは基本テンプレートの型エイリアスを使用。追加inclu
 辞書順最小の点から反時計回り。末尾に始点を重ねない。返り値の添字は0-indexed。
 keep_collinear=falseは辺の途中の点を除外、trueは境界上の入力点をすべて残す。
 全点が一直線ならfalseは両端、trueは辞書順の全点。空入力は空、同一点のみなら1点。
+入力が辞書順なら走査は線形。各座標の絶対値が10^9以下なら外積を64ビットで計算する。
 浮動小数点・誤差判定・点の動的追加削除には非対応。
 
 使える関数一覧

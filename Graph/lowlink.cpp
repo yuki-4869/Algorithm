@@ -60,8 +60,8 @@ struct LowLink {
 
         components = 0;
 
-        vector<int> iter(n, 0);
-        vector<int> child_count(n, 0);
+        struct Frame { int vertex, next, lowest; };
+        vector<Frame> stack;
 
         int timer = 0;
 
@@ -70,56 +70,56 @@ struct LowLink {
 
             components++;
 
-            vector<int> st;
+            ord[root]=timer++;
+            if(graph[root].empty()){
+                low[root]=ord[root];
+                continue;
+            }
+            int root_children=0;
+            stack.push_back({root,0,ord[root]});
 
-            ord[root] = low[root] = timer++;
-            st.push_back(root);
+            while (!stack.empty()) {
+                auto& frame=stack.back();
+                const int v=frame.vertex;
 
-            while (!st.empty()) {
-                int v = st.back();
-
-                if (iter[v] < (int)graph[v].size()) {
-                    auto [to, id] = graph[v][iter[v]++];
+                if (frame.next < (int)graph[v].size()) {
+                    auto [to, id] = graph[v][frame.next++];
 
                     if (id == parent_edge[v]) continue;
 
                     if (ord[to] == -1) {
                         parent[to] = v;
                         parent_edge[to] = id;
-                        child_count[v]++;
+                        if(v==root)++root_children;
 
                         dfs_edges.push_back({v, to});
                         dfs_edge_ids.push_back(id);
 
-                        ord[to] = low[to] = timer++;
-
-                        st.push_back(to);
+                        ord[to] = timer++;
+                        stack.push_back({to,0,ord[to]});
                     } else {
-                        low[v] = min(low[v], ord[to]);
+                        frame.lowest = min(frame.lowest, ord[to]);
                     }
 
                     continue;
                 }
 
-                st.pop_back();
-
-                int p = parent[v];
-
-                if (p == -1) {
-                    if (child_count[v] >= 2) {
-                        articulation[v] = true;
-                    }
-
+                const int lowest=low[v]=frame.lowest;
+                stack.pop_back();
+                if(stack.empty()){
+                    articulation[root]=root_children>=2;
                     continue;
                 }
 
-                low[p] = min(low[p], low[v]);
+                auto& previous=stack.back();
+                const int p=previous.vertex;
+                previous.lowest=min(previous.lowest,lowest);
 
-                if (parent[p] != -1 && ord[p] <= low[v]) {
+                if (p!=root && ord[p]<=lowest) {
                     articulation[p] = true;
                 }
 
-                if (ord[p] < low[v]) {
+                if (ord[p]<lowest) {
                     int id = parent_edge[v];
                     bridge[id] = true;
                 }

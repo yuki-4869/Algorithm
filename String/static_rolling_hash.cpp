@@ -48,23 +48,29 @@ private:
     }
     static ull enc(ll x,int k){ return sm((ull)x^par().salt[k])%(MOD-1)+1; }
 
+    static const auto& byte_encoding(){
+        static const auto table=[] {
+            array<array<ull,256>,2> keys;
+            for(int k=0;k<2;++k)for(int c=0;c<256;++c)keys[k][c]=enc(c,k);
+            return keys;
+        }();
+        return table;
+    }
     int n=0;
     vector<ll> a;
     array<vector<ull>,2> pw,pre,rpre;
 
-    template<class T>
-    void build(const vector<T>& v){
-        n=v.size(); a.resize(n);
-        for(int i=0;i<n;i++) a[i]=(ll)v[i];
-
+    template<class Encode>
+    void build_hashes(Encode encode){
         for(int k=0;k<2;k++){
+            const auto base=par().base[k];
             pw[k].assign(n+1,1);
             pre[k].assign(n+1,0);
             rpre[k].assign(n+1,0);
             for(int i=0;i<n;i++){
-                pw[k][i+1]=mul(pw[k][i],par().base[k]);
-                pre[k][i+1]=add(mul(pre[k][i],par().base[k]),enc(a[i],k));
-                rpre[k][i+1]=add(mul(rpre[k][i],par().base[k]),enc(a[n-1-i],k));
+                pw[k][i+1]=mul(pw[k][i],base);
+                pre[k][i+1]=add(mul(pre[k][i],base),encode(a[i],k));
+                rpre[k][i+1]=add(mul(rpre[k][i],base),encode(a[n-1-i],k));
             }
         }
     }
@@ -79,14 +85,17 @@ private:
 public:
     StaticRollingHash()=default;
 
-    StaticRollingHash(const string& s){
-        vector<ll> v(s.size());
-        for(int i=0;i<(int)s.size();i++) v[i]=(unsigned char)s[i];
-        build(v);
+    StaticRollingHash(const string& s):n(s.size()),a(n){
+        for(int i=0;i<n;++i)a[i]=(unsigned char)s[i];
+        const auto& keys=byte_encoding();
+        build_hashes([&](ll x,int k){return keys[k][x];});
     }
 
     template<class T>
-    StaticRollingHash(const vector<T>& v){ build(v); }
+    StaticRollingHash(const vector<T>& v):n(v.size()),a(n){
+        for(int i=0;i<n;++i)a[i]=(ll)v[i];
+        build_hashes([](ll x,int k){return enc(x,k);});
+    }
 
     int size() const { return n; }
     bool empty() const { return n==0; }
@@ -124,6 +133,7 @@ public:
     static bool same_reverse(const Hash& a,const Hash& b){ return a.len==b.len&&a.f==b.r; }
 
     Hash prod(int l,int r) const {
+        if(l==r)return {};
         Hash h; h.len=r-l;
         for(int k=0;k<2;k++){
             h.f[k]=geth(l,r,k);
@@ -134,8 +144,8 @@ public:
     }
 
     Hash all_prod() const { return prod(0,n); }
-    array<ull,2> hash(int l,int r) const { return prod(l,r).f; }
-    array<ull,2> rev_hash(int l,int r) const { return prod(l,r).r; }
+    array<ull,2> hash(int l,int r) const { return l==r?array<ull,2>{}:array<ull,2>{geth(l,r,0),geth(l,r,1)}; }
+    array<ull,2> rev_hash(int l,int r) const { return l==r?array<ull,2>{}:array<ull,2>{getrh(l,r,0),getrh(l,r,1)}; }
 
     bool equal(int l1,int r1,int l2,int r2) const {
         return r1-l1==r2-l2&&hash(l1,r1)==hash(l2,r2);
@@ -155,10 +165,13 @@ public:
     }
 
     int lcp_with(const StaticRollingHash& o,int l1,int r1,int l2,int r2) const {
-        int ok=0,ng=min(r1-l1,r2-l2)+1;
-        while(ng-ok>1){
-            int m=(ok+ng)/2;
-            (hash(l1,l1+m)==o.hash(l2,l2+m)?ok:ng)=m;
+        int maximum=min(r1-l1,r2-l2);
+        if(maximum==0||a[l1]!=o.a[l2])return 0;
+        int ok=1;
+        while(ok<maximum){
+            const int m=std::midpoint(maximum,ok);
+            if(hash(l1,l1+m)==o.hash(l2,l2+m))ok=m;
+            else maximum=m-1;
         }
         return ok;
     }
@@ -168,10 +181,13 @@ public:
     }
 
     int lcs_with(const StaticRollingHash& o,int l1,int r1,int l2,int r2) const {
-        int ok=0,ng=min(r1-l1,r2-l2)+1;
-        while(ng-ok>1){
-            int m=(ok+ng)/2;
-            (hash(r1-m,r1)==o.hash(r2-m,r2)?ok:ng)=m;
+        int maximum=min(r1-l1,r2-l2);
+        if(maximum==0||a[r1-1]!=o.a[r2-1])return 0;
+        int ok=1;
+        while(ok<maximum){
+            const int m=std::midpoint(maximum,ok);
+            if(hash(r1-m,r1)==o.hash(r2-m,r2))ok=m;
+            else maximum=m-1;
         }
         return ok;
     }

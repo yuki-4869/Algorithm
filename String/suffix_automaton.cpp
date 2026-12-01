@@ -1,41 +1,47 @@
 class SuffixAutomaton{
     struct State{
-        array<int,26> next{};
         int length=0,link=-1;
-        ll occurrences=0;
+        int occurrences=0;
     };
     vector<State> states_;
+    vector<int> transitions_;
+    array<int,26> slot_;
+    int alphabet_=0;
     ll distinct_=0;
 
     static int letter(char c){
         if(c<'a'||c>'z')std::abort();
         return c-'a';
     }
+    size_t offset(int v)const{return static_cast<size_t>(v)*alphabet_;}
+    int& transition(int v,int c){return transitions_[offset(v)+c];}
+    int transition(int v,int c)const{return transitions_[offset(v)+c];}
+    void add_state(State state){
+        states_.push_back(state);
+        transitions_.resize(states_.size()*alphabet_);
+    }
     int extend(int last,int c){
         const int current=static_cast<int>(states_.size());
-        states_.emplace_back();
-        states_[current].length=states_[last].length+1;
-        states_[current].occurrences=1;
+        add_state({states_[last].length+1,-1,1});
         int v=last;
-        while(v>=0&&states_[v].next[c]==0){
-            states_[v].next[c]=current;
+        while(v>=0&&transition(v,c)==0){
+            transition(v,c)=current;
             v=states_[v].link;
         }
         if(v<0){
             states_[current].link=0;
             return current;
         }
-        const int q=states_[v].next[c];
+        const int q=transition(v,c);
         if(states_[v].length+1==states_[q].length){
             states_[current].link=q;
             return current;
         }
         const int clone=static_cast<int>(states_.size());
-        states_.push_back(states_[q]);
-        states_[clone].length=states_[v].length+1;
-        states_[clone].occurrences=0;
-        while(v>=0&&states_[v].next[c]==q){
-            states_[v].next[c]=clone;
+        add_state({states_[v].length+1,states_[q].link,0});
+        std::copy_n(transitions_.data()+offset(q),alphabet_,transitions_.data()+offset(clone));
+        while(v>=0&&transition(v,c)==q){
+            transition(v,c)=clone;
             v=states_[v].link;
         }
         states_[q].link=states_[current].link=clone;
@@ -44,10 +50,17 @@ class SuffixAutomaton{
 public:
     explicit SuffixAutomaton(const string& s){
         if(s.size()>static_cast<size_t>(INT_MAX/2))std::abort();
-        states_.reserve(max<size_t>(1,2*s.size()));
-        states_.emplace_back();
+        unsigned present=0;
+        for(char c:s)present|=1u<<letter(c);
+        slot_.fill(-1);
+        for(;present;present&=present-1)slot_[std::countr_zero(present)]=alphabet_++;
+        const size_t capacity=max<size_t>(1,2*s.size());
+        if(alphabet_!=0&&capacity>transitions_.max_size()/alphabet_)std::abort();
+        states_.reserve(capacity);
+        transitions_.reserve(capacity*alphabet_);
+        add_state({});
         int last=0;
-        for(char c:s)last=extend(last,letter(c));
+        for(char c:s)last=extend(last,slot_[c-'a']);
 
         vector<int> ends(s.size()+1),order(states_.size());
         for(const auto& state:states_)++ends[state.length];
@@ -64,9 +77,9 @@ public:
         if(pattern.empty())return states_[0].occurrences+1;
         int v=0;
         for(char c:pattern){
-            const int index=letter(c);
+            const int index=slot_[letter(c)];
             if(v<0)continue;
-            const int next=states_[v].next[index];
+            const int next=index<0?0:transition(v,index);
             v=next==0?-1:next;
         }
         return v<0?0:states_[v].occurrences;
@@ -75,13 +88,16 @@ public:
     ll longest_common_substring_length(const string& t)const{
         int v=0,length=0,best=0;
         for(char c:t){
-            const int index=letter(c);
-            while(v!=0&&states_[v].next[index]==0){
+            const int index=slot_[letter(c)];
+            if(index<0){v=length=0;continue;}
+            int next=transition(v,index);
+            while(v!=0&&next==0){
                 v=states_[v].link;
                 length=states_[v].length;
+                next=transition(v,index);
             }
-            if(states_[v].next[index]!=0){
-                v=states_[v].next[index];
+            if(next!=0){
+                v=next;
                 best=max(best,++length);
             }
         }

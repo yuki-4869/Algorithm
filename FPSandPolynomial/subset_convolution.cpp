@@ -13,9 +13,11 @@ std::vector<T> subset_convolution(const std::vector<T>& f, const std::vector<T>&
         left[index] = f[mask];
         right[index] = g[mask];
     }
+    std::fill_n(left.begin(),size,f[0]);
+    std::fill_n(right.begin(),size,g[0]);
 
     for (std::size_t step = 1; step < size; step *= 2) {
-        for (int rank = 0; rank < bits; ++rank) {
+        for (int rank = 1; rank < bits; ++rank) {
             auto* a = left.data()+rank*size;
             auto* b = right.data()+rank*size;
             for (std::size_t offset = 0; offset < size; offset += 2*step) {
@@ -27,12 +29,33 @@ std::vector<T> subset_convolution(const std::vector<T>& f, const std::vector<T>&
         }
     }
     std::vector<T> result(size), layer(size);
+    constexpr bool batched=atcoder::internal::is_static_modint<T>::value;
+    std::vector<std::uint64_t> sums(batched?size:0);
     for (int degree = 0; degree <= bits; ++degree) {
-        std::fill(layer.begin(),layer.end(),T(0));
-        for (int rank = 0; rank <= degree; ++rank) {
-            const auto* a = left.data()+rank*size;
-            const auto* b = right.data()+(degree-rank)*size;
-            for (std::size_t mask = 0; mask < size; ++mask) layer[mask] += a[mask]*b[mask];
+        if constexpr(batched){
+            constexpr auto modulus=std::uint64_t(T::mod());
+            constexpr auto max_product=(modulus-1)*(modulus-1);
+            constexpr auto batch=max_product==0?UINT64_MAX:(UINT64_MAX-(modulus-1))/max_product;
+            std::fill(sums.begin(),sums.end(),0);
+            std::uint64_t terms=0;
+            for(int rank=0;rank<=degree;++rank){
+                const auto* a=left.data()+rank*size;
+                const auto* b=right.data()+(degree-rank)*size;
+                for(std::size_t mask=0;mask<size;++mask)
+                    sums[mask]+=std::uint64_t(a[mask].val())*b[mask].val();
+                if(++terms==batch&&rank<degree){
+                    for(auto& sum:sums)sum%=modulus;
+                    terms=0;
+                }
+            }
+            for(std::size_t mask=0;mask<size;++mask)layer[mask]=T::raw(sums[mask]%modulus);
+        }else{
+            std::fill(layer.begin(),layer.end(),T(0));
+            for (int rank = 0; rank <= degree; ++rank) {
+                const auto* a = left.data()+rank*size;
+                const auto* b = right.data()+(degree-rank)*size;
+                for (std::size_t mask = 0; mask < size; ++mask) layer[mask] += a[mask]*b[mask];
+            }
         }
         for (std::size_t step = 1; step < size; step *= 2) {
             for (std::size_t offset = 0; offset < size; offset += 2*step) {

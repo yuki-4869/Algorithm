@@ -7,8 +7,11 @@ long long modular_sqrt(long long y, long long prime) {
     auto multiply = [&](long long x, long long z) {
         return static_cast<long long>(static_cast<__int128>(x)*z%prime);
     };
+    if (prime%4 == 3) {
+        const long long root = power(y,prime/4+1);
+        return multiply(root,root)==y?root:-1;
+    }
     if (power(y,(prime-1)/2) != 1) return -1;
-    if (prime%4 == 3) return power(y,prime/4+1);
 
     long long odd = prime-1;
     int height = std::countr_zero(static_cast<unsigned long long>(odd));

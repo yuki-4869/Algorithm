@@ -9,6 +9,7 @@ class StringWaveletMatrix {
 
     vector<Node> tr;
     vector<int> free_ids;
+    vector<int> path;
 
     vector<string> a;
     vector<int> one_cnt;
@@ -42,12 +43,7 @@ class StringWaveletMatrix {
         }
     }
 
-    void insert_raw(string_view s) {
-        do { if (!((int)s.size() == L)) std::abort(); } while (false);
-
-        int x = root;
-        ++tr[x].cnt;
-
+    void insert_suffix(int x,string_view s) {
         for (char c : s) {
             int b = bval(c);
 
@@ -60,43 +56,38 @@ class StringWaveletMatrix {
         }
     }
 
-    void erase_raw(string_view s) {
-        do { if (!((int)s.size() == L)) std::abort(); } while (false);
+    int prefix_node(string_view s) const {
+        int node=root;
+        for(char c:s)node=tr[node].ch[c-'0'];
+        return node;
+    }
 
-        vector<int> path(L + 1);
-
-        path[0] = root;
-
-        int x = root;
-
-        for (int d = 0; d < L; d++) {
-            int b = bval(s[d]);
-
-            do { if (!(tr[x].ch[b])) std::abort(); } while (false);
-
-            x = tr[x].ch[b];
-            path[d + 1] = x;
+    void erase_suffix(int x,string_view s) {
+        path.resize(s.size()+1);
+        path[0]=x;
+        for(size_t d=0;d<s.size();++d){
+            x=tr[x].ch[s[d]-'0'];
+            path[d+1]=x;
         }
-
-        do { if (!(tr[x].cnt > 0)) std::abort(); } while (false);
-
-        for (int v : path) {
-            --tr[v].cnt;
-        }
-
-        for (int d = L; d >= 1; d--) {
+        for (size_t d=s.size();d>0;--d) {
             int v = path[d];
-
-            if (tr[v].cnt != 0) break;
-
-            int p = path[d - 1];
-            int b = bval(s[d - 1]);
-
-            do { if (!(tr[p].ch[b] == v)) std::abort(); } while (false);
-
-            tr[p].ch[b] = 0;
-            recycle_node(v);
+            if(--tr[v].cnt==0){
+                tr[path[d-1]].ch[s[d-1]-'0']=0;
+                recycle_node(v);
+            }
         }
+    }
+
+    int rank_bound(string_view s,bool inclusive) const {
+        check_key(s);
+        int x=root,total=0;
+        for(char c:s){
+            if(!x)return total;
+            const int bit=c-'0';
+            if(bit)total+=tr[tr[x].ch[0]].cnt;
+            x=tr[x].ch[bit];
+        }
+        return total+(inclusive?tr[x].cnt:0);
     }
 
 public:
@@ -142,7 +133,8 @@ public:
         root = 1;
 
         for (auto &x : a) {
-            insert_raw(x);
+            insert_suffix(root,x);
+            ++tr[root].cnt;
         }
     }
 
@@ -185,9 +177,11 @@ public:
 
         check_key(s);
 
-        if (a[id] == s) return;
-
-        erase_raw(a[id]);
+        const string_view previous=a[id];
+        const size_t first=mismatch(previous.begin(),previous.end(),s.begin()).first-previous.begin();
+        if(first==s.size())return;
+        const int common=prefix_node(previous.substr(0,first));
+        erase_suffix(common,previous.substr(first));
 
         one_cnt[id] = count(
             s.begin(),
@@ -197,7 +191,7 @@ public:
 
         a[id] = move(s);
 
-        insert_raw(a[id]);
+        insert_suffix(common,string_view(a[id]).substr(first));
     }
 
     void set_bit(int id, int p, int b) {
@@ -209,12 +203,12 @@ public:
 
         if (old == b) return;
 
-        erase_raw(a[id]);
-
+        const auto key=string_view(a[id]);
+        const int common=prefix_node(key.substr(0,p));
+        erase_suffix(common,key.substr(p));
         a[id][p] = char('0' + b);
         one_cnt[id] += b - old;
-
-        insert_raw(a[id]);
+        insert_suffix(common,key.substr(p));
     }
 
     void flip(int id, int p) {
@@ -234,7 +228,7 @@ public:
         int x = root;
 
         for (char c : s) {
-            x = tr[x].ch[bval(c)];
+            x = tr[x].ch[c-'0'];
 
             if (!x) return 0;
         }
@@ -243,33 +237,11 @@ public:
     }
 
     int count_less(string_view s) const {
-        check_key(s);
-
-        int x = root;
-        int ret = 0;
-
-        for (char c : s) {
-            if (!x) break;
-
-            int b = bval(c);
-
-            if (b == 1) {
-                int y = tr[x].ch[0];
-
-                if (y) {
-                    ret += tr[y].cnt;
-                }
-            }
-
-            x = tr[x].ch[b];
-        }
-
-        return ret;
+        return rank_bound(s,false);
     }
 
     int count_leq(string_view s) const {
-        return count_less(s)
-             + count_equal(s);
+        return rank_bound(s,true);
     }
 
     int count_greater(string_view s) const {

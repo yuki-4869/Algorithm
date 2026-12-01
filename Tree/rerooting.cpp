@@ -116,11 +116,16 @@ struct Rerooting {
         vector<DP> up(n, identity);
 
         answer.assign(n, identity);
+        vector<DP> value, prefix{identity}, suffix{identity};
 
         for (int v : order) {
             int m = graph[v].size();
 
-            vector<DP> value(m, identity);
+            if(value.size()<static_cast<size_t>(m)){
+                value.resize(m,identity);
+                prefix.resize(m+1,identity);
+                suffix.resize(m+1,identity);
+            }
 
             for (int i = 0; i < m; i++) {
                 auto& e = graph[v][i];
@@ -137,8 +142,8 @@ struct Rerooting {
                 }
             }
 
-            vector<DP> prefix(m + 1, identity);
-            vector<DP> suffix(m + 1, identity);
+            prefix[0]=identity;
+            suffix[m]=identity;
 
             for (int i = 0; i < m; i++) {
                 prefix[i + 1] =

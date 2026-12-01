@@ -8,7 +8,8 @@ struct GaussAns{
 template<class T>
 GaussAns<T> GaussianElimination(vector<vector<T>> a,vector<T> b){
     ll n=a.size(),m=a[0].size(),r=0;
-    vector<ll> where(m,-1);
+    vector<ll> pivot;
+    pivot.reserve(min(n,m));
     for(ll i=0;i<n;i++)a[i].push_back(b[i]);
 
     for(ll col=0;col<m&&r<n;col++){
@@ -17,25 +18,36 @@ GaussAns<T> GaussianElimination(vector<vector<T>> a,vector<T> b){
         if(p==n)continue;
 
         swap(a[p],a[r]);
-        T z=a[r][col];
-        for(ll j=col;j<=m;j++)a[r][j]/=z;
-
-        for(ll i=0;i<n;i++)if(i!=r&&a[i][col]!=T(0)){
-            T z=a[i][col];
-            for(ll j=col;j<=m;j++)a[i][j]-=z*a[r][j];
+        auto& row=a[r];
+        T z=row[col];
+        if constexpr(atcoder::internal::is_modint<T>::value){
+            const T inverse=z.inv();
+            for(ll j=col+1;j<=m;++j)row[j]*=inverse;
+            row[col]=T(1);
+        }else{
+            for(ll j=col;j<=m;++j)row[j]/=z;
         }
-        where[col]=r++;
+
+        for(ll i=r+1;i<n;++i)if(a[i][col]!=T(0)){
+            auto& target=a[i];
+            T factor=target[col];
+            target[col]=T(0);
+            for(ll j=col+1;j<=m;++j)target[j]-=factor*row[j];
+        }
+        pivot.push_back(col);
+        ++r;
     }
 
-    for(ll i=0;i<n;i++){
-        bool zero=true;
-        for(ll j=0;j<m;j++)if(a[i][j]!=T(0))zero=false;
-        if(zero&&a[i][m]!=T(0))return {false,r,{}};
-    }
+    for(ll i=r;i<n;++i)if(a[i][m]!=T(0))return {false,r,{}};
 
-    vector<T> x(m);
-    for(ll j=0;j<m;j++)if(where[j]!=-1)x[j]=a[where[j]][m];
-    return {true,r,x};
+    vector<T> x(m,T(0));
+    for(ll i=r;i>0;){
+        --i;
+        T value=a[i][m];
+        for(ll j=i+1;j<r;++j)value-=a[i][pivot[j]]*x[pivot[j]];
+        x[pivot[i]]=value;
+    }
+    return {true,r,std::move(x)};
 }
 
 /*

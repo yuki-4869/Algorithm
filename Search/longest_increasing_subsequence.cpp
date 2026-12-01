@@ -4,18 +4,24 @@ struct LISResult{
 };
 LISResult longest_increasing_subsequence(const vl&a,bool strict=true){
     if(a.size()>static_cast<size_t>(INT_MAX))std::abort();
-    const ll n=static_cast<ll>(a.size());
+    const int n=static_cast<int>(a.size());
     LISResult result;
     result.ending_length.resize(n);
-    vl tails,last,previous(n,-1);
+    vl tails;
+    vector<int> last,previous(n,-1);
     tails.reserve(n);last.reserve(n);
-    for(ll i=0;i<n;++i){
+    for(int i=0;i<n;++i){
+        if(tails.empty()||tails.back()<a[i]||(!strict&&tails.back()==a[i])){
+            if(!last.empty())previous[i]=last.back();
+            tails.push_back(a[i]);last.push_back(i);
+            result.ending_length[i]=tails.size();
+            continue;
+        }
         auto it=strict?lower_bound(tails.begin(),tails.end(),a[i]):upper_bound(tails.begin(),tails.end(),a[i]);
-        const ll k=it-tails.begin();
+        const int k=it-tails.begin();
         if(k>0)previous[i]=last[k-1];
         result.ending_length[i]=k+1;
-        if(it==tails.end()){tails.push_back(a[i]);last.push_back(i);}
-        else{*it=a[i];last[k]=i;}
+        *it=a[i];last[k]=i;
     }
     result.length=static_cast<ll>(tails.size());
     result.indices.reserve(result.length);

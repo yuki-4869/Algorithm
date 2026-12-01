@@ -83,44 +83,29 @@ struct LiChaoTree {
         T r,
         Line line
     ) {
-        if (!nodes[v].has_line) {
-            nodes[v].line = line;
-            nodes[v].has_line = true;
-            return;
-        }
-
-        T m = midpoint(l, r);
-
-        bool left_better =
-            better(line.get(l), nodes[v].line.get(l));
-
-        bool mid_better =
-            better(line.get(m), nodes[v].line.get(m));
-
-        if (mid_better) {
-            swap(nodes[v].line, line);
-        }
-
-        if (l == r) return;
-
-        if (left_better != mid_better) {
-            int u = make_left(v);
-
-            add_line_impl(
-                u,
-                l,
-                m,
-                line
-            );
-        } else {
-            int u = make_right(v);
-
-            add_line_impl(
-                u,
-                m + 1,
-                r,
-                line
-            );
+        for(;;){
+            auto& node=nodes[v];
+            if(!node.has_line){
+                node.line=line;
+                node.has_line=true;
+                return;
+            }
+            const bool left_better=better(line.get(l),node.line.get(l));
+            const bool right_better=l==r?left_better:better(line.get(r),node.line.get(r));
+            if(left_better==right_better){
+                if(left_better)node.line=line;
+                return;
+            }
+            const T m=midpoint(l,r);
+            const bool middle_better=better(line.get(m),node.line.get(m));
+            if(middle_better)swap(node.line,line);
+            if(left_better!=middle_better){
+                v=make_left(v);
+                r=m;
+            }else{
+                v=make_right(v);
+                l=m+1;
+            }
         }
     }
 
@@ -174,40 +159,17 @@ struct LiChaoTree {
         T r,
         T x
     ) const {
-        if (v == -1) {
-            return identity();
-        }
-
         T result = identity();
-
-        if (nodes[v].has_line) {
-            result = nodes[v].line.get(x);
-        }
-
-        if (l == r) return result;
-
-        T m = midpoint(l, r);
-
-        T child_result;
-
-        if (x <= m) {
-            child_result = query_impl(
-                nodes[v].left,
-                l,
-                m,
-                x
-            );
-        } else {
-            child_result = query_impl(
-                nodes[v].right,
-                m + 1,
-                r,
-                x
-            );
-        }
-
-        if (better(child_result, result)) {
-            result = child_result;
+        while(v!=-1){
+            const auto& node=nodes[v];
+            if(node.has_line){
+                const T value=node.line.get(x);
+                if(better(value,result))result=value;
+            }
+            if(l==r)break;
+            const T m=midpoint(l,r);
+            if(x<=m){v=node.left;r=m;}
+            else{v=node.right;l=m+1;}
         }
 
         return result;

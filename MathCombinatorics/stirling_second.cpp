@@ -13,8 +13,12 @@ struct StirlingSecond {
         S[0][0] = 1;
 
         rep1(i, max_n) {
+            dmint coefficient = 0;
+            auto& row=S[i];
+            const auto& previous=S[i-1];
             rep1(j, i) {
-                S[i][j] = S[i - 1][j - 1] + dmint(j) * S[i - 1][j];
+                ++coefficient;
+                row[j] = previous[j-1] + coefficient * previous[j];
             }
         }
     }

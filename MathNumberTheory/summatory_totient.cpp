@@ -8,22 +8,28 @@ T summatory_totient(long long n) {
         LinearSieve sieve(limit);
         for (long long i = 1; i <= limit; ++i) prefix[i] = prefix[i-1]+T(sieve.phi[i]);
     }
-    std::vector<T> memo(n/(limit+1)+1,T(0));
-    std::vector<bool> ready(memo.size());
-    auto solve = [&](auto&& self, long long x) -> T {
-        if (x <= limit) return prefix[x];
-        const long long key = n/x;
-        if (ready[key]) return memo[key];
+    const long long count=n/(limit+1);
+    if(count==0)return prefix[n];
+    std::vector<T> memo(count+1,T(0));
+    for(long long key=count;key>0;--key){
+        const long long x=n/key;
         T result = (x&1) ? T(x)*T((x+1)/2) : T(x/2)*T(x+1);
-        for (long long l = 2; l <= x; ) {
-            const long long quotient = x/l, r = x/quotient;
-            result -= T(r-l+1)*self(self,quotient);
+        long long l=2;
+        for(const long long end=count/key;l<=end;++l)result-=memo[key*l];
+        long long quotient=x/l;
+        while(quotient>=l){
+            result-=prefix[quotient];
+            quotient=x/++l;
+        }
+        for(;quotient>1;--quotient){
+            const long long r=x/quotient;
+            result-=T(r-l+1)*prefix[quotient];
             l = r+1;
         }
-        ready[key] = true;
-        return memo[key] = result;
-    };
-    return solve(solve,n);
+        if(l<=x)result-=T(x-l+1);
+        memo[key]=result;
+    }
+    return memo[1];
 }
 
 /*

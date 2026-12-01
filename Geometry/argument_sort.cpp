@@ -21,7 +21,17 @@ bool cmp(const point &a, const point &b) {
 }
 
 void argument_sort(vector<point> &points) {
-    sort(points.begin(), points.end(), cmp);
+    const auto first=partition(points.begin(),points.end(),[](const point& a){return a.x==0&&a.y==0;});
+    const auto middle=partition(first,points.end(),[](const point& a){
+        return a.y>0||(a.y==0&&a.x>0);
+    });
+    auto within_half=[](const point& a,const point& b){
+        const ll c=cross(a,b);
+        if(c!=0)return c>0;
+        return a.x*a.x+a.y*a.y<b.x*b.x+b.y*b.y;
+    };
+    sort(first,middle,within_half);
+    sort(middle,points.end(),within_half);
 }
 
 /*

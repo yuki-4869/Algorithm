@@ -63,6 +63,19 @@ private:
         else split(t->r,k-sz(t->l)-1,t->r,b),pull(t),a=t;
     }
     static void split3(Node*t,int l,int r,Node*&a,Node*&b,Node*&c){ Node*x; split(t,l,a,x); split(x,r-l,b,c); }
+    static Hash query(Node* t,int l,int r){
+        if(l==r)return e();
+        if(l==0&&r==t->sz)return t->h;
+        if(t->has_assign)return repeat(t->own,r-l);
+        push(t);
+        const int left=sz(t->l);
+        if(r<=left)return query(t->l,l,r);
+        if(l>left)return query(t->r,l-left-1,r-left-1);
+        Hash result=t->own;
+        if(l<left)result=concat(query(t->l,l,left),result);
+        if(r>left+1)result=concat(result,query(t->r,0,r-left-1));
+        return result;
+    }
     static void destroy(Node*t){ if(!t)return; destroy(t->l);destroy(t->r);delete t; }
     static void rebuild(Node*t){ if(!t)return; rebuild(t->l);rebuild(t->r);pull(t); }
     static Node* build_nodes(const vector<ll>&a){
@@ -121,7 +134,7 @@ public:
         split(root,l1,a,t);split(t,r1-l1,x,t);split(t,l2-r1,b,t);split(t,r2-l2,y,c);root=merge(merge(merge(merge(a,y),b),x),c);
     }
 
-    Hash prod(int l,int r){ do { if (!(0<=l&&l<=r&&r<=size())) std::abort(); } while (false); Node *a,*b,*c;split3(root,l,r,a,b,c);Hash h=hs(b);root=merge(merge(a,b),c);return h; }
+    Hash prod(int l,int r){ do { if (!(0<=l&&l<=r&&r<=size())) std::abort(); } while (false); return query(root,l,r); }
     Hash all_prod()const{return hs(root);} array<ull,2> hash(int l,int r){return prod(l,r).f;} array<ull,2> rev_hash(int l,int r){return prod(l,r).r;}
     bool equal(int l1,int r1,int l2,int r2){return r1-l1==r2-l2&&same(prod(l1,r1),prod(l2,r2));}
     bool reverse_equal(int l1,int r1,int l2,int r2){return r1-l1==r2-l2&&same_reverse(prod(l1,r1),prod(l2,r2));}

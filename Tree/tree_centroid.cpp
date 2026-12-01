@@ -29,50 +29,38 @@ CentroidInfo centroid_info_impl(const G& g,const vl& w){
     do { if (!((ll)w.size()==n)) std::abort(); } while (false);
 
     res.parent.assign(n,-2);
-    res.subtree.assign(n,0);
+    res.subtree=w;
     res.max_component.assign(n,0);
 
     vl order;
     order.reserve(n);
 
-    stack<ll> st;
-    st.push(0);
+    order.push_back(0);
     res.parent[0]=-1;
 
-    while(!st.empty()){
-        ll v=st.top();
-        st.pop();
-        order.pb(v);
-
+    for(size_t i=0;i<order.size();++i){
+        const ll v=order[i];
         for(const auto& e:g[v]){
             ll to=centroid_to(e);
             if(res.parent[to]!=-2) continue;
             res.parent[to]=v;
-            st.push(to);
+            order.push_back(to);
         }
     }
 
     do { if (!((ll)order.size()==n)) std::abort(); } while (false);
 
-    for(ll v:order) res.subtree[v]=w[v];
-
     for(ll i=n-1;i>0;i--){
-        ll v=order[i];
-        res.subtree[res.parent[v]]+=res.subtree[v];
+        const ll v=order[i],p=res.parent[v];
+        res.subtree[p]+=res.subtree[v];
+        chmax(res.max_component[p],res.subtree[v]);
     }
 
     ll total=res.subtree[0];
     res.balance=total;
 
     rep(v,n){
-        ll mx=total-res.subtree[v];
-
-        for(const auto& e:g[v]){
-            ll to=centroid_to(e);
-            if(res.parent[to]==v) chmax(mx,res.subtree[to]);
-        }
-
-        res.max_component[v]=mx;
+        const ll mx=res.max_component[v]=max(res.max_component[v],total-res.subtree[v]);
 
         if(mx<res.balance){
             res.balance=mx;
