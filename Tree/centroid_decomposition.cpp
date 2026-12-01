@@ -1,5 +1,5 @@
 namespace centroid_decomposition_detail {
-    graph unweighted_tree(const Graph& g){
+    graph unweighted_tree(const vector<vector<pll>>& g){
         graph result(g.size());
         for(size_t v=0;v<g.size();++v){
             result[v].reserve(g[v].size());

@@ -9,10 +9,10 @@ struct DSUonTree{
         dfs1(root,-1);
     }
 
-    template<class Entry> requires std::same_as<Entry,pll>
+    template<class Entry> requires std::same_as<Entry,std::pair<ll,ll>>
     DSUonTree(const vector<vector<Entry>>& weighted,ll root=0)
         :DSUonTree([&]{
-            graph unweighted(weighted.size());
+            vector<vector<ll>> unweighted(weighted.size());
             for(size_t v=0;v<weighted.size();++v){
                 unweighted[v].reserve(weighted[v].size());
                 for(const auto& edge:weighted[v])unweighted[v].push_back(edge.first);
