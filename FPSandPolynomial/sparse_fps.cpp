@@ -1,5 +1,26 @@
 namespace sparse_fps_detail {
     template<class Field>
+    Field coefficient_sum(const vector<pair<int,Field>>& terms,size_t begin,int i,
+                          const vector<Field>& coefficients,Field initial=Field(0)){
+        if constexpr(atcoder::internal::is_static_modint<Field>::value){
+            constexpr auto mod=std::uint64_t(Field::mod());
+            std::uint64_t sum=initial.val();
+            for(size_t j=begin;j<terms.size()&&terms[j].first<=i;++j){
+                const auto& [degree,value]=terms[j];
+                const auto product=std::uint64_t(value.val())*coefficients[i-degree].val();
+                if(sum>UINT64_MAX-product)sum%=mod;
+                sum+=product;
+            }
+            return Field::raw(sum%mod);
+        }else{
+            for(size_t j=begin;j<terms.size()&&terms[j].first<=i;++j){
+                const auto& [degree,value]=terms[j];
+                initial+=value*coefficients[i-degree];
+            }
+            return initial;
+        }
+    }
+    template<class Field>
     vector<pair<int,Field>> normalize(vector<pair<int,Field>> a,int n){
         if(n<0)std::abort();
         const auto by_degree=[](const auto& left,const auto& right){return left.first<right.first;};
@@ -68,21 +89,24 @@ vector<Field> sparse_fps_inv(const vector<pair<int,Field>>& input,int n){
     for(size_t j=1;j<a.size();++j)a[j].second*=-inverse;
     vector<Field> result(n);
     result[0]=inverse;
-    for(int i=1;i<n;++i)
-        for(size_t j=1;j<a.size()&&a[j].first<=i;++j)result[i]+=a[j].second*result[i-a[j].first];
+    for(int i=1;i<n;++i)result[i]=sparse_fps_detail::coefficient_sum(a,1,i,result);
     return result;
 }
 
 template<class Field>
 vector<Field> sparse_fps_log(const vector<pair<int,Field>>& input,int n){
-    const auto a=sparse_fps_detail::normalize(input,n);
+    auto a=sparse_fps_detail::normalize(input,n);
     if(!n)return {};
     if(a.empty()||a.front().first!=0||a.front().second!=Field(1))std::abort();
     const auto inverse=sparse_fps_detail::integer_inverses<Field>(n);
     vector<Field> derivative(n),result(n);
-    for(size_t j=1;j<a.size();++j)derivative[a[j].first]=Field(a[j].first)*a[j].second;
+    for(size_t j=1;j<a.size();++j){
+        const auto degree=a[j].first;
+        derivative[degree]=Field(degree)*a[j].second;
+        a[j].second=Field(0)-a[j].second;
+    }
     for(int i=1;i<n;++i){
-        for(size_t j=1;j<a.size()&&a[j].first<i;++j)derivative[i]-=a[j].second*derivative[i-a[j].first];
+        derivative[i]=sparse_fps_detail::coefficient_sum(a,1,i,derivative,derivative[i]);
         result[i]=derivative[i]*inverse[i];
     }
     return result;
@@ -97,13 +121,7 @@ vector<Field> sparse_fps_exp(const vector<pair<int,Field>>& input,int n){
     for(auto& [degree,value]:a)value*=Field(degree);
     vector<Field> result(n);
     result[0]=Field(1);
-    for(int i=1;i<n;++i){
-        for(const auto& [degree,value]:a){
-            if(degree>i)break;
-            result[i]+=value*result[i-degree];
-        }
-        result[i]*=inverse[i];
-    }
+    for(int i=1;i<n;++i)result[i]=sparse_fps_detail::coefficient_sum(a,0,i,result)*inverse[i];
     return result;
 }
 
@@ -154,6 +172,7 @@ modular_sqrt.cppを先に貼る。Fieldは素数法のACL modint。{次数,係�
 結果は下位n項を表す長さnのvector。n=0では空。log/exp/pow/sqrtのnは法以下。
 invの定数項は非零、logは1、expは0。powは非負整数指数、0^0は1。
 sqrtは平方がx^n未満で一致する根の1つ。存在しなければnullopt。平方から定まらない高次係数は0。
+ACLのstatic_modintではinv・log・expの積を64ビット整数でまとめ、上限に達する前に剰余を取る。
 
 使える関数一覧
 sparse_fps_inv(a,n);         // vector<Field>: 逆級数

@@ -2,15 +2,20 @@ template<class Count=mint,class Sequence>
 vector<Count> distinct_subsequence_prefix_counts(const Sequence& a,size_t gap=1){
     if(gap==0)std::abort();
     using Key=typename Sequence::value_type;
-    std::unordered_map<Key,Count> last;
-    last.reserve(a.size());
     vector<Count> dp(a.size()+1);
     dp[0]=Count(1);
-    for(size_t i=0;i<a.size();++i){
+    const auto update=[&](size_t i,Count& previous){
         const Count take=dp[i+1>=gap?i+1-gap:0];
-        auto [it,inserted]=last.try_emplace(a[i],Count{});
-        dp[i+1]=dp[i]+take-it->second;
-        it->second=take;
+        dp[i+1]=dp[i]+take-previous;
+        previous=take;
+    };
+    if constexpr(std::is_integral_v<Key>&&sizeof(Key)==1){
+        std::array<Count,1u<<CHAR_BIT> last{};
+        for(size_t i=0;i<a.size();++i)update(i,last[static_cast<unsigned char>(a[i])]);
+    }else{
+        std::unordered_map<Key,Count> last;
+        last.reserve(a.size());
+        for(size_t i=0;i<a.size();++i)update(i,last.try_emplace(a[i],Count{}).first->second);
     }
     for(auto& count:dp)count-=Count(1);
     return dp;
@@ -27,6 +32,7 @@ Count distinct_subsequence_count(const Sequence& a,size_t gap=1){
 空部分列を含めない。同じ要素列を生む選び方は1通りと数える。
 gap>=1。選んだ添字の差はgap以上。連続した添字の選択を禁止する場合はgap=2。
 Countは加減算と0,1の生成が可能な型。既定はmint。整数型のオーバーフローに注意。
+1バイトの整数要素には配列で直前の値を管理する。
 
 使える関数一覧
 distinct_subsequence_prefix_counts<Count>(a,gap=1); // vector<Count>: 各接頭辞長の個数

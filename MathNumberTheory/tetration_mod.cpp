@@ -20,13 +20,15 @@ namespace tetration_mod_detail {
         if(height==0)return 1;
         if(height==1)return base%mod;
         U phi=mod;
-        for(const auto& [prime,count]:PollardRho::factorize_count(mod))phi-=phi/prime;
+        if(std::has_single_bit(mod))phi>>=1;
+        else for(const auto& [prime,count]:PollardRho::factorize_count(mod))phi-=phi/prime;
         const U e=solve(base,height-1,phi);
-        U result=PollardRho::mod_pow(base%mod,e,mod);
-        if(capped(base,height-1,phi)==phi){
-            result=PollardRho::mod_mul(result,PollardRho::mod_pow(base%mod,phi,mod),mod);
-        }
-        return result;
+        const U residue=base%mod;
+        if(std::gcd(residue,mod)==1||capped(base,height-1,phi)<phi)
+            return PollardRho::mod_pow(residue,e,mod);
+        if(e<=UINT64_MAX-phi)return PollardRho::mod_pow(residue,e+phi,mod);
+        return PollardRho::mod_mul(PollardRho::mod_pow(residue,e,mod),
+                                  PollardRho::mod_pow(residue,phi,mod),mod);
     }
 }
 
@@ -43,6 +45,7 @@ miller_rabin_pollard_rho.cppを先に貼る。引数はuint64_tで、法Mは正�
 高さ0の冪塔は1。0^0=1とし、底0では高さが偶数なら1、奇数なら0。
 底と法が互いに素でない場合にも対応。フェルマーの小定理を直接適用せず、指数の大きさを判定する。
 時間はEulerのφで法を縮める各段の素因数分解時間の和とO(log^2(M+1))。追加領域O(log(M+1))。
+法が2冪ならφを直接求める。補正後の指数がuint64_tに収まるときは1回の冪乗で計算する。
 
 使える関数一覧
 tetration_mod(a,h,m); // uint64_t: a ↑↑ h のmでの剰余

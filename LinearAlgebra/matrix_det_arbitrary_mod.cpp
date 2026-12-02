@@ -1,6 +1,16 @@
 namespace matrix_det_arbitrary_mod_detail {
-    template<class Wide>
-    ll determinant(vvl& a,ll modulus){
+    struct Remainder32 {
+        uint64_t mod,reciprocal,square;
+        explicit Remainder32(ll modulus)
+            :mod(modulus),reciprocal((__uint128_t(1)<<64)/mod),square(mod*mod){}
+        ll operator()(uint64_t x)const{
+            const auto quotient=uint64_t((__uint128_t(x)*reciprocal)>>64);
+            const auto remainder=x-quotient*mod;
+            return remainder>=mod?remainder-mod:remainder;
+        }
+    };
+    template<class Subtract,class Multiply>
+    ll determinant(vvl& a,ll modulus,Subtract subtract,Multiply multiply){
         const int n=a.size();
         ll answer=1;
         bool negative=false;
@@ -8,14 +18,13 @@ namespace matrix_det_arbitrary_mod_detail {
             for(int j=i+1;j<n;++j)while(a[j][i]!=0){
                 const ll quotient=a[i][i]/a[j][i];
                 if(quotient)for(int k=i;k<n;++k){
-                    ll value=(Wide(a[i][k])-Wide(quotient)*a[j][k])%modulus;
-                    a[i][k]=(value<0?value+modulus:value);
+                    a[i][k]=subtract(a[i][k],quotient,a[j][k]);
                 }
                 std::swap(a[i],a[j]);
                 negative=!negative;
             }
             if(a[i][i]==0)return 0;
-            answer=Wide(answer)*a[i][i]%modulus;
+            answer=multiply(answer,a[i][i]);
         }
         return negative&&answer?modulus-answer:answer;
     }
@@ -31,14 +40,24 @@ ll matrix_det_arbitrary_mod(vvl a,ll modulus){
         }
     }
     if(modulus==1)return 0;
-    if(modulus<=3037000499LL)return matrix_det_arbitrary_mod_detail::determinant<ll>(a,modulus);
-    return matrix_det_arbitrary_mod_detail::determinant<__int128>(a,modulus);
+    using namespace matrix_det_arbitrary_mod_detail;
+    if(modulus<=UINT32_MAX){
+        const Remainder32 reduce(modulus);
+        return determinant(a,modulus,
+            [&](ll x,ll q,ll y){return reduce(reduce.square+uint64_t(x)-uint64_t(q)*y);},
+            [&](ll x,ll y){return reduce(uint64_t(x)*y);});
+    }
+    return determinant(a,modulus,[&](ll x,ll q,ll y){
+        const ll value=(__int128(x)-__int128(q)*y)%modulus;
+        return value<0?value+modulus:value;
+    },[&](ll x,ll y){return ll(__int128(x)*y%modulus);});
 }
 
 /*
 細かい注意点
 正方行列の行列式を[0,modulus)で返す。成分は任意のll、modulusは正で合成数も可。
 逆元を使わずユークリッドの互除法で消去する。0×0行列の行列式は1 mod modulus。
+法がuint32_tの範囲内なら、事前に求めた逆数で積の剰余を計算する。
 
 使える関数一覧
 matrix_det_arbitrary_mod(A,modulus); // ll: vvlの行列式 O(N^3 log(modulus+1)+1)

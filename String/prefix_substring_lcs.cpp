@@ -45,20 +45,33 @@ vector<int> prefix_substring_lcs(std::string_view a,std::string_view b,
 
 string longest_common_subsequence(std::string_view a,std::string_view b){
     if(a.size()>=size_t(INT_MAX)||b.size()>=size_t(INT_MAX))std::abort();
+    if(a.empty()||b.empty())return {};
     const int n=a.size(),m=b.size();
-    const size_t width=size_t(m)+1;
-    vector<int> dp((size_t(n)+1)*width);
-    for(int i=1;i<=n;++i){
-        const auto before=dp.data()+size_t(i-1)*width;
-        const auto row=before+width;
-        for(int j=1;j<=m;++j)row[j]=(a[i-1]==b[j-1]?before[j-1]+1:max(before[j],row[j-1]));
+    const size_t words=(size_t(m)+63)/64;
+    vector<uint64_t> traceback(size_t(n)*words);
+    vector<int> dp(size_t(m)+1);
+    for(int i=0;i<n;++i){
+        int diagonal=0,left=0,j=0;
+        const auto character=a[i];
+        for(size_t block=0;block<words;++block){
+            uint64_t from_above=0;
+            const int width=min(64,m-j);
+            for(int offset=0;offset<width;++offset,++j){
+                const int above=dp[j+1];
+                from_above|=uint64_t(above>=left)<<offset;
+                left=character==b[j]?diagonal+1:max(above,left);
+                dp[j+1]=left;
+                diagonal=above;
+            }
+            traceback[size_t(i)*words+block]=from_above;
+        }
     }
     string result;
     result.reserve(dp.back());
     int i=n,j=m;
     while(i&&j){
         if(a[i-1]==b[j-1]){result.push_back(a[i-1]);--i;--j;}
-        else if(dp[size_t(i-1)*width+j]>=dp[size_t(i)*width+j-1])--i;
+        else if((traceback[size_t(i-1)*words+(j-1)/64]>>((j-1)%64))&1)--i;
         else --j;
     }
     std::reverse(result.begin(),result.end());
@@ -70,11 +83,12 @@ string longest_common_subsequence(std::string_view a,std::string_view b){
 先頭からprefix文字のaと、bの0始まり半開区間[left,right)の最長共通部分列を扱う。
 長さクエリはSeaweed法でまとめて処理し、入力順に返す。空列・空区間の長さは0。
 復元関数は文字列全体同士について、解のうち1つを返す。比較単位はchar。
+LCSの復元ではDPの1行と戻り方向のビット列を保持する。どちらかの文字列が空なら空を返す。
 
 使える関数一覧
 PrefixSubstringLCSQuery{prefix,left,right}; // 1クエリの指定
 prefix_substring_lcs(a,b,queries);           // vector<int>: 各LCS長
-longest_common_subsequence(a,b);            // string: LCS自体を1つ O((N+1)(M+1))時間・領域
+longest_common_subsequence(a,b);            // string: LCS自体を1つ O(NM)時間、O(M+N ceil(M/64))領域
 N=|a|, M=|b|, Q=クエリ数、R=クエリに現れる正のprefixの種類数。
 長さの一括処理は時間O(N+M+NM+(RM+Q)log(M+2))、領域O(N+M+Q+1)。
 

@@ -13,6 +13,7 @@ class GroupUnionFind{
     int root(int v){
         const int parent=parent_[v];
         if(parent<0)return v;
+        if(parent_[parent]<0)return parent;
         const int r=root(parent);
         relative_[v]=op(relative_[parent],relative_[v]);
         return parent_[v]=r;
@@ -51,9 +52,15 @@ public:
         return a;
     }
     std::vector<std::vector<int>> groups(){
-        std::vector<std::vector<int>> result(parent_.size());
-        for(int v=0;v<static_cast<int>(parent_.size());++v)result[root(v)].push_back(v);
-        result.erase(std::remove_if(result.begin(),result.end(),[](const auto& group){return group.empty();}),result.end());
+        const int n=parent_.size();
+        std::vector<int> index(n);
+        std::vector<std::vector<int>> result;
+        result.reserve(std::count_if(parent_.begin(),parent_.end(),[](int p){return p<0;}));
+        for(int v=0;v<n;++v)if(parent_[v]<0){
+            index[v]=result.size();
+            result.emplace_back().reserve(-parent_[v]);
+        }
+        for(int v=0;v<n;++v)result[index[root(v)]].push_back(v);
         return result;
     }
 };
@@ -64,6 +71,7 @@ public:
 merge(u,v,w)はpotential(u)^(-1)*potential(v)=wを課す。既に連結で矛盾するときはnullopt。
 左右の積の順序を保つ。Library Checkerのa_u=a_v*xならmerge(v,u,x)とする。
 各群演算をO(1)としたとき、各頂点操作は償却O(alpha(N))。構築と領域はO(N+1)。
+親がすでに代表の頂点では群の積を省く。groupsは各成分の頂点数だけ出力領域を確保する。
 
 使える関数一覧
 GroupUnionFind<T,op,identity,inverse> uf(N=0);  // N個の成分で初期化

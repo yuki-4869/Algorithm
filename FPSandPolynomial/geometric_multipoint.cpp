@@ -4,9 +4,10 @@ vmi geometric_multipoint_evaluation(const FPS& polynomial,mint first,mint ratio,
     if(polynomial.empty())return vmi(count);
     if(first==mint(0))return vmi(count,polynomial[0]);
     const int n=polynomial.size();
-    if(ratio==mint(0)){
+    if(ratio==mint(0)||ratio==mint(1)||count==1){
         mint value=0;
         for(auto it=polynomial.rbegin();it!=polynomial.rend();++it)value=value*first+*it;
+        if(ratio==mint(1)||count==1)return vmi(count,value);
         vmi result(count,polynomial[0]);
         result[0]=value;
         return result;
@@ -26,9 +27,24 @@ vmi geometric_multipoint_evaluation(const FPS& polynomial,mint first,mint ratio,
         value*=step;
         step*=ratio;
     }
-    auto product=fps_detail::convolve(weighted,chirp);
+    const size_t width=std::bit_ceil(chirp.size());
+    vmi product;
+    mint normalization=1;
+    if(n>60&&width<=size_t(1<<23)&&width<weighted.size()+chirp.size()-1){
+        weighted.resize(width);
+        chirp.resize(width);
+        atcoder::internal::butterfly(weighted);
+        atcoder::internal::butterfly(chirp);
+        for(size_t i=0;i<width;++i)weighted[i]*=chirp[i];
+        atcoder::internal::butterfly_inv(weighted);
+        normalization=mint(width).inv();
+        product=std::move(weighted);
+    }else{
+        product=fps_detail::convolve(weighted,chirp);
+    }
     vmi result(count);
-    scale=step=1;
+    scale=normalization;
+    step=1;
     for(int i=0;i<count;++i){
         result[i]=product[n-1+i]*scale;
         scale*=step;
@@ -82,12 +98,13 @@ optional<FPS> geometric_polynomial_interpolation(const vmi& values,mint first,mi
 fps.cppを先に貼る。法は998244353、係数は次数の昇順。
 点列はfirst*ratio^i (i=0,1,...)。ratio=0でもi=0の点はfirst。
 評価は点の重複可。補間で点が重複する場合はnullopt。空の補間は空多項式。
-NTTを使う場合、内部畳み込みの出力長は2^23以下。評価は高々2D+K-2、補間は高々3K-2。
+NTTを使う場合に必要な長さは、評価ではD+K-1、補間では2K-1が2^23以下。
+評価に必要な係数だけに折り返しの影響が出ない巡回畳み込みを使う。ratio=1やK=1はHorner法。
 
 使える関数一覧
-geometric_multipoint_evaluation(f,first,ratio,K); // vmi: fをK点で評価 O((D+K)log(D+K+2))
-geometric_polynomial_interpolation(y,first,ratio); // optional<FPS>: |y|項の係数 O(K log(K+2))
-D=f.size()、K=評価点数。追加領域は評価O(D+K+1)、補間O(K+1)。
+geometric_multipoint_evaluation(f,first,ratio,K); // vmi: fをK点で評価 O((D+K)log(D+K))
+geometric_polynomial_interpolation(y,first,ratio); // optional<FPS>: |y|項の係数 O(K log K)
+D=f.size()、K=評価点数。追加領域は評価O(D+K)、補間O(K)。
 
 基本の関数
 FPS f={1,2,1};

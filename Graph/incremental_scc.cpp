@@ -10,6 +10,8 @@ vector<int> incremental_scc_times(int n,const vp& edges){
         if(u<0||u>=n||v<0||v>=n)std::abort();
         pending.push_back({int(u),int(v),i});
     }
+    vector<int> vertices,degree,reverse_degree,adjacency,reverse_adjacency,next,reverse_next,order,stack,component;
+    vector<char> visited;
     const auto solve=[&](auto&& self,int low,int high,vector<Edge> active)->void{
         if(active.empty())return;
         if(low==high){
@@ -22,7 +24,7 @@ vector<int> incremental_scc_times(int n,const vp& edges){
         int middle=low+(high-low)/2;
         vector<Edge> left,right;
         {
-            vector<int> vertices;
+            vertices.clear();
             const auto identify=[&](int v){
                 if(vertex_id[v]<0){
                     vertex_id[v]=vertices.size();
@@ -36,21 +38,24 @@ vector<int> incremental_scc_times(int n,const vp& edges){
             }
             for(int v:vertices)vertex_id[v]=-1;
             const int count=vertices.size();
-            vector<int> degree(count+1),reverse_degree(count+1);
+            degree.assign(count+1,0);
+            reverse_degree.assign(count+1,0);
             for(const auto& edge:active)if(edge.index<middle){
                 ++degree[edge.from+1];
                 ++reverse_degree[edge.to+1];
             }
             std::partial_sum(degree.begin(),degree.end(),degree.begin());
             std::partial_sum(reverse_degree.begin(),reverse_degree.end(),reverse_degree.begin());
-            vector<int> adjacency(degree.back()),reverse_adjacency(reverse_degree.back());
-            auto next=degree,reverse_next=reverse_degree;
+            adjacency.resize(degree.back());
+            reverse_adjacency.resize(reverse_degree.back());
+            next=degree;
+            reverse_next=reverse_degree;
             for(const auto& edge:active)if(edge.index<middle){
                 adjacency[next[edge.from]++]=edge.to;
                 reverse_adjacency[reverse_next[edge.to]++]=edge.from;
             }
-            vector<char> visited(count);
-            vector<int> order,stack;
+            visited.assign(count,0);
+            order.clear();
             next=degree;
             for(int v=0;v<count;++v)if(!visited[v]){
                 visited[v]=true;
@@ -66,7 +71,7 @@ vector<int> incremental_scc_times(int n,const vp& edges){
                     }
                 }
             }
-            vector<int> component(count,-1);
+            component.assign(count,-1);
             for(auto it=order.rbegin();it!=order.rend();++it)if(component[*it]<0){
                 const int rep=vertices[*it];
                 component[*it]=rep;
@@ -100,6 +105,7 @@ vector<int> incremental_scc_times(int n,const vp& edges){
 辺i自身が追加済みで、両端が同じSCCとなる最初の時刻を返す。
 辺iの値はi+1以上、最後まで同じSCCに入らない場合は-1。
 各時刻のSCCは、その時刻までに同一SCCに入った辺の両端をUnion-Findで併合して復元できる。
+中間時刻のSCCを計算する隣接配列・探索用配列を各再帰で使い回す。
 
 使える関数一覧
 incremental_scc_times(N,edges); // vector<int>: vpから各辺がSCC内の辺になる時刻 O(N+M log(M+2))

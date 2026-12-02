@@ -1,7 +1,7 @@
 struct EnclosingCircle {
     long double x=0,y=0,radius=0;
-    bool contains(const pll& point)const{return side(point)<=0;}
-    bool on_boundary(const pll& point)const{return side(point)==0;}
+    bool contains(const pll& point)const{check(point);return matches<false>(point);}
+    bool on_boundary(const pll& point)const{check(point);return matches<true>(point);}
 private:
     using Wide=__int128;
     pll origin_;
@@ -10,12 +10,13 @@ private:
         constexpr ll bound=1'000'000'000;
         if(p.first < -bound||p.first>bound||p.second < -bound||p.second>bound)std::abort();
     }
-    int side(const pll& p)const{
-        check(p);
-        if(denominator_==0)return 1;
-        const Wide u=p.first-origin_.first,v=p.second-origin_.second;
+    template<bool boundary>
+    bool matches(const pll& p)const{
+        if(denominator_==0)return false;
+        const ll u=p.first-origin_.first,v=p.second-origin_.second;
         const Wide a=denominator_*(u*u+v*v),b=xx_*u+yy_*v;
-        return (a>b)-(a<b);
+        if constexpr(boundary)return a==b;
+        else return a<=b;
     }
     friend EnclosingCircle minimum_enclosing_circle(vp,std::uint64_t);
 };
@@ -24,7 +25,7 @@ inline EnclosingCircle minimum_enclosing_circle(vp points,std::uint64_t seed=std
     using Wide=__int128;
     for(const auto& point:points)EnclosingCircle::check(point);
     auto squared=[](const pll& a,const pll& b){
-        const Wide x=a.first-b.first,y=a.second-b.second;
+        const ll x=a.first-b.first,y=a.second-b.second;
         return x*x+y*y;
     };
     auto diameter=[](const pll& a,const pll& b){
@@ -52,11 +53,11 @@ inline EnclosingCircle minimum_enclosing_circle(vp points,std::uint64_t seed=std
     std::mt19937_64 rng(seed);
     shuffle(points.begin(),points.end(),rng);
     EnclosingCircle circle;
-    for(size_t i=0;i<points.size();++i)if(!circle.contains(points[i])){
+    for(size_t i=0;i<points.size();++i)if(!circle.matches<false>(points[i])){
         circle=diameter(points[i],points[i]);
-        for(size_t j=0;j<i;++j)if(!circle.contains(points[j])){
+        for(size_t j=0;j<i;++j)if(!circle.matches<false>(points[j])){
             circle=diameter(points[i],points[j]);
-            for(size_t k=0;k<j;++k)if(!circle.contains(points[k]))circle=through(points[i],points[j],points[k]);
+            for(size_t k=0;k<j;++k)if(!circle.matches<false>(points[k]))circle=through(points[i],points[j],points[k]);
         }
     }
     if(circle.denominator_!=0){
@@ -75,6 +76,7 @@ vpは整数座標の点列。点と照会座標の絶対値は10^9以下。重�
 空の場合は中心(0,0)・半径0。空入力から作った円の判定はどちらもfalse。
 内部の包含・円周判定は整数で厳密に行う。公開x,y,radiusはlong doubleの近似値。
 乱択で入力順を混ぜる。seedを固定すると同じ処理順を再現できる。
+構築時の座標範囲は先に確認する。包含判定の差の二乗和は64ビット、比較は128ビットで行う。
 
 使える関数一覧
 minimum_enclosing_circle(points,seed=random_device{}()); // EnclosingCircle: 最小包含円

@@ -21,15 +21,22 @@ inline BiconnectedResult biconnected_components(int n,const vector<pair<int,int>
     BiconnectedResult out;
     out.edge_component.resize(edges.size());
     out.is_cut_vertex.resize(n);
-    vector<vector<pair<int,int>>> adjacent(n);
+    vector<size_t> offset(size_t(n)+1);
     for(int id=0;id<static_cast<int>(edges.size());++id){
         const auto [u,v]=edges[id];
         if(u<0||u>=n||v<0||v>=n||u==v)std::abort();
-        adjacent[u].emplace_back(v,id);
-        adjacent[v].emplace_back(u,id);
+        ++offset[u+1];++offset[v+1];
     }
+    std::partial_sum(offset.begin(),offset.end(),offset.begin());
+    vector<pair<int,int>> adjacent(offset.back());
+    auto next=offset;
+    for(int id=0;id<static_cast<int>(edges.size());++id){
+        const auto [u,v]=edges[id];
+        adjacent[next[u]++]={v,id};
+        adjacent[next[v]++]={u,id};
+    }
+    next=offset;
     vector<int> order(n,-1),low(n),parent(n,-1),parent_edge(n,-1),children(n),seen_block(n,-1);
-    vector<size_t> next(n);
     vector<int> vertices,pending;
     int timer=0;
     auto append_block=[&](int last){
@@ -47,14 +54,14 @@ inline BiconnectedResult biconnected_components(int n,const vector<pair<int,int>
     };
     for(int root=0;root<n;++root)if(order[root]<0){
         order[root]=low[root]=timer++;
-        if(adjacent[root].empty()){
+        if(offset[root]==offset[root+1]){
             out.blocks.push_back({root});out.block_edges.emplace_back();continue;
         }
         vertices.push_back(root);
         while(!vertices.empty()){
             const int u=vertices.back();
-            if(next[u]<adjacent[u].size()){
-                const auto [v,id]=adjacent[u][next[u]++];
+            if(next[u]<offset[u+1]){
+                const auto [v,id]=adjacent[next[u]++];
                 if(id==parent_edge[u])continue;
                 if(order[v]<0){
                     parent[v]=u;parent_edge[v]=id;++children[u];
@@ -102,6 +109,7 @@ BiconnectedResult biconnected_components(const vector<vector<Entry>>& g){
 隣接リスト版の辺番号は小さい端点側の行を頂点順・行内順に読んだ順番。
 橋は2頂点の成分、孤立頂点は1頂点の成分になる。関節点は複数の成分に現れる。
 Block-Cut Treeでは元の頂点が0..N-1、成分ノードがN..N+K-1。
+DFSで使う無向辺を頂点ごとに連続領域に置く。
 
 使える関数一覧
 biconnected_components(N,edges);  // BiconnectedResult: vector<pair<int,int>>の辺から分解 O(N+M)

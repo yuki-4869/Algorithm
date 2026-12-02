@@ -29,11 +29,21 @@ vector<__int128> k_shortest_walks(int n,const vector<tu>& edges,int source,int t
     using Distance=__int128;
     using Candidate=pair<Distance,int>;
     constexpr Distance unreachable=Distance(1)<<120;
-    vector<vector<pair<int,int>>> incoming(n);
+    struct Incoming{int from,index;ll weight;};
+    vector<size_t> offsets(size_t(n)+1);
     for(int index=0;index<int(edges.size());++index){
         auto [u,v,w]=edges[index];
         if(u<0||u>=n||v<0||v>=n||w<0)std::abort();
-        incoming[v].emplace_back(u,index);
+        ++offsets[v+1];
+    }
+    std::partial_sum(offsets.begin(),offsets.end(),offsets.begin());
+    vector<Incoming> incoming(edges.size());
+    {
+        auto next=offsets;
+        for(int index=0;index<int(edges.size());++index){
+            const auto [u,v,w]=edges[index];
+            incoming[next[v]++]={int(u),index,w};
+        }
     }
     vector<Distance> dist(n,unreachable);
     vector<int> parent_edge(n,-1),order;
@@ -44,8 +54,9 @@ vector<__int128> k_shortest_walks(int n,const vector<tu>& edges,int source,int t
         auto [cost,v]=queue.top();queue.pop();
         if(cost!=dist[v])continue;
         order.push_back(v);
-        for(auto [u,index]:incoming[v]){
-            const auto next=cost+get<2>(edges[index]);
+        for(size_t i=offsets[v];i<offsets[v+1];++i){
+            const auto [u,index,weight]=incoming[i];
+            const auto next=cost+weight;
             if(next>=dist[u])continue;
             dist[u]=next;
             parent_edge[u]=index;
@@ -99,6 +110,7 @@ vector<__int128> k_shortest_walks(const vector<vector<Entry>>& g,int source,int 
 同じ長さでも異なるウォークをそれぞれ数える。頂点・辺の再訪も可能。
 source==targetでは空ウォークを長さ0として含む。ウォークが足りなければ返す要素数はk未満。
 距離は__int128。逆向きDijkstraと永続ヒープで列挙する。
+逆向きの各辺を重みとともに連続領域に格納する。
 
 使える関数一覧
 k_shortest_walks(N,edges,s,t,k); // vector<__int128>: vector<tu>から長さを昇順に最大k件

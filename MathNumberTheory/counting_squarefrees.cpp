@@ -15,20 +15,19 @@ uint64_t count_squarefrees(uint64_t n){
     vector<int> prefix(limit+1);
     __int128 answer=0;
     {
-        vector<signed char> mobius(limit+1);
-        vector<bool> composite(limit+1);
+        constexpr signed char unknown=2;
+        vector<signed char> mobius(limit+1,unknown);
         vector<int> primes;
         mobius[1]=1;
         for(int d=2;d<=limit;++d){
-            if(!composite[d]){
+            if(mobius[d]==unknown){
                 primes.push_back(d);
                 mobius[d]=-1;
             }
             for(int p:primes){
                 ll x=1LL*d*p;
                 if(x>limit)break;
-                composite[x]=true;
-                if(d%p==0)break;
+                if(d%p==0){mobius[x]=0;break;}
                 mobius[x]=-mobius[d];
             }
         }
@@ -41,11 +40,17 @@ uint64_t count_squarefrees(uint64_t n){
     for(int i=split-1;i>=1;--i){
         const uint64_t x=integer_sqrt(n/i);
         ll mertens=1;
-        for(uint64_t left=2;left<=x;){
-            const uint64_t quotient=x/left,right=x/quotient;
+        const uint64_t root=integer_sqrt(x);
+        for(uint64_t left=2;left<=root;++left){
+            const uint64_t quotient=x/left;
             const ll value=(quotient<=uint64_t(limit)?prefix[quotient]:large_mertens[i*left*left]);
-            mertens-=ll(right-left+1)*value;
-            left=right+1;
+            mertens-=value;
+        }
+        uint64_t right=x;
+        for(uint64_t quotient=1;right>root;++quotient){
+            const uint64_t before=max(root,x/(quotient+1));
+            mertens-=ll(right-before)*prefix[quotient];
+            right=before;
         }
         large_mertens[i]=mertens;
         answer+=mertens-prefix[limit];
@@ -58,6 +63,7 @@ uint64_t count_squarefrees(uint64_t n){
 1以上N以下で素数の平方で割り切れない整数を数える。1を含め、N=0では0。
 Nはuint64_t。平方根の境界と途中の総和は128ビット整数で処理する。
 小さいdのメビウス関数と、大きい区間のメルテンス関数を使って集計する。
+メビウス関数のふるいと、メルテンス関数の床商の計算で重複処理を省く。
 
 使える関数一覧
 count_squarefrees(N); // uint64_t: [1,N]内の平方因子を持たない整数の数

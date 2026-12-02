@@ -64,8 +64,10 @@ public:
     T& operator[](Key key) requires std::default_initializable<T>{
         auto i=locate(key);
         if(!slots_[i]){
-            reserve(size_+1);
-            i=locate(key);
+            if(size_==slots_.size()/2){
+                reserve(size_+1);
+                i=locate(key);
+            }
             slots_[i].emplace(key,T{});
             ++size_;
         }
@@ -77,8 +79,10 @@ public:
             slots_[i]->second=std::move(value);
             return false;
         }
-        reserve(size_+1);
-        i=locate(key);
+        if(size_==slots_.size()/2){
+            reserve(size_+1);
+            i=locate(key);
+        }
         slots_[i].emplace(key,std::move(value));
         ++size_;
         return true;
@@ -106,6 +110,7 @@ Keyは64ビット以下の整数型。Tは例外を投げずにムーブ構築�
 空のスロットを用いるため、Keyの全ての値を登録できる。欠けたキーを挿入せずに調べる場合はfindを使う。
 findとoperator[]で得たアドレスや参照は、再配置・削除・clearで無効になることがある。
 ハッシュが十分に分散するときの期待・償却計算量を記載。偏りの大きい入力では1回O(N)になり得る。
+容量を拡張した挿入でだけ、キーの位置を探し直す。
 
 使える関数一覧
 IntHashMap<Key,T> mp(expected=0,seed省略可);  // 事前確保して構築 O(expected+1)

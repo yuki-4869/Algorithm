@@ -1,9 +1,22 @@
 class BinomialMod {
     struct PrimePower {
+        struct Divider {
+            uint64_t divisor,reciprocal;
+            explicit Divider(int d):divisor(d),reciprocal((__uint128_t(1)<<64)/divisor){}
+            pair<uint64_t,uint64_t> divmod(uint64_t n)const{
+                auto quotient=uint64_t((__uint128_t(n)*reciprocal)>>64);
+                auto remainder=n-quotient*divisor;
+                if(remainder>=divisor){++quotient;remainder-=divisor;}
+                return {quotient,remainder};
+            }
+            uint64_t mod(uint64_t n)const{return divmod(n).second;}
+        };
         int prime,mod;
         ll crt;
+        Divider prime_division,mod_division;
         vector<int> unit,inverse_unit,powers;
-        PrimePower(int p,int q,int modulus):prime(p),mod(q),unit(static_cast<size_t>(q)+1,1),inverse_unit(unit.size(),1){
+        PrimePower(int p,int q,int modulus):prime(p),mod(q),prime_division(p),mod_division(q),
+            unit(static_cast<size_t>(q)+1,1),inverse_unit(unit.size(),1){
             const ll other=modulus/q;
             crt=other*(*ext_euclid::inverse(other,q));
             for(int i=1;i<q;++i)unit[i]=i%p==0?unit[i-1]:static_cast<ll>(unit[i-1])*i%mod;
@@ -14,11 +27,13 @@ class BinomialMod {
         }
         pair<ll,ll> factorial(ll n,bool inverse)const{
             const auto& table=inverse?inverse_unit:unit;
-            ll value=1,valuation=0;
+            uint64_t value=1;
+            ll valuation=0;
             while(n>0){
-                value=value*table[n%mod]%mod;
-                if((n/mod)&1)value=value*unit[mod]%mod;
-                n/=prime;
+                const auto [quotient,remainder]=mod_division.divmod(n);
+                value=mod_division.mod(value*table[remainder]);
+                if((quotient&1)&&unit[mod]!=1)value=mod-value;
+                n=(prime==mod?quotient:prime_division.divmod(n).first);
                 valuation+=n;
             }
             return {value,valuation};
@@ -29,7 +44,7 @@ class BinomialMod {
             const auto [c,vc]=factorial(n-k,true);
             const ll exponent=va-vb-vc;
             if(exponent>=static_cast<ll>(powers.size()))return 0;
-            return a*b%mod*c%mod*powers[exponent]%mod;
+            return mod_division.mod(mod_division.mod(mod_division.mod(a*b)*c)*powers[exponent]);
         }
     };
     int modulus_;
@@ -64,6 +79,7 @@ extended_euclid.cppを先に貼る。法Mは正のint。合成数・M=1にも対
 nは非負のlong long。k<0またはk>nでは0。modintの現在の法は変更しない。
 法の各素数冪について、素因数の個数とその素因数を除いた階乗を別々に計算し、中国剰余定理で合成する。
 前計算にO(M)領域を使うため、Mが小さく照会回数が多い場合に向く。
+素因数と素数冪ごとの逆数を前計算し、comb内の商と剰余を求める。
 
 使える関数一覧
 BinomialMod bc(M); // 法固定で前計算 O(M)時間・領域

@@ -15,7 +15,6 @@ class SparseAffineSegmentTree {
         tree_.emplace_back();return static_cast<int>(tree_.size()-1);
     }
     int update(int v,ll l,ll r,ll a,ll b,Tag f){
-        if(b<=l||r<=a)return v;
         v=real(v);
         if(a<=l&&r<=b){map(v,r-l,f);return v;}
         const ll m=l+(r-l)/2;
@@ -26,17 +25,19 @@ class SparseAffineSegmentTree {
             if(right!=0||pending.b!=Mint(0)){right=real(right);map(right,r-m,pending);}
             tree_[v].tag=Tag{};
         }
-        left=update(left,l,m,a,b,f);right=update(right,m,r,a,b,f);
+        if(a<m)left=update(left,l,m,a,b,f);
+        if(m<b)right=update(right,m,r,a,b,f);
         tree_[v].left=left;tree_[v].right=right;
         tree_[v].sum=tree_[left].sum+tree_[right].sum;
         return v;
     }
     Mint query(int v,ll l,ll r,ll a,ll b,Tag inherited)const{
-        if(b<=l||r<=a)return Mint(0);
         if(v==0)return inherited.b*Mint(min(r,b)-max(l,a));
         if(a<=l&&r<=b)return inherited.a*tree_[v].sum+inherited.b*Mint(r-l);
         const ll m=l+(r-l)/2;
         inherited=composition(inherited,tree_[v].tag);
+        if(b<=m)return query(tree_[v].left,l,m,a,b,inherited);
+        if(m<=a)return query(tree_[v].right,m,r,a,b,inherited);
         return query(tree_[v].left,l,m,a,b,inherited)+query(tree_[v].right,m,r,a,b,inherited);
     }
     void check(ll l,ll r)const{if(l<0||l>r||r>n_)std::abort();}
@@ -60,6 +61,7 @@ public:
 長さはlong longの非負整数。全要素0、添字0始まり、区間は半開。
 Mintは整数から構築できる剰余型。codecfでは既存の<atcoder/modint>でmintを使える。
 照会はノードを追加しない。U回の更新に対して領域O(1+U log(N+2))。
+区間更新・集計では区間が重なる子だけをたどる。
 
 使える関数一覧
 SparseAffineSegmentTree<Mint> seg(N); // 全要素0で構築 O(1)

@@ -33,9 +33,19 @@ inline vector<FPS::value_type> shift_sampling_points(const vector<FPS::value_typ
             }
             C reciprocal=product.inv();
             for(int i=last;i>=first;--i){inverse[i-first]*=reciprocal;reciprocal*=i;}
-            const FPS result=weights*inverse;
+            FPS result;
+            int offset=0;
+            if(length<=4){
+                result.resize(length);
+                for(int j=0;j<length;++j){
+                    for(int i=0;i<n;++i)result[j]+=weights[i]*inverse[n-1+j-i];
+                }
+            }else{
+                result=weights*inverse;
+                offset=n-1;
+            }
             for(int j=0;j<length;++j){
-                answer[written+j]=result[n-1+j]*falling;
+                answer[written+j]=result[offset+j]*falling;
                 if(j+1<length)falling*=C(index+j+1)*inverse[j];
             }
             written+=length;index+=length;
@@ -50,7 +60,7 @@ inline vector<FPS::value_type> shift_sampling_points(const vector<FPS::value_typ
 fps.cppまたはfps_mod1000000007.cppを先に貼る。codecfでは<atcoder/convolution>を有効にする。
 values[i]=f(i)で、fの次数はvalues.size()未満。空配列は零多項式として扱う。
 0<=values.size(),count<=mod。startから順に1ずつ加え、法の境界をまたげる。
-既知の標本点は直接返し、残りはLagrange補間の和を畳み込みで計算する。
+既知の標本点は直接返す。未知点の連続区間が4点以下なら必要な畳み込み係数だけを求める。
 使用するFPSのNTT長制限内で使う。N=values.size()、Q=count。
 
 使える関数一覧

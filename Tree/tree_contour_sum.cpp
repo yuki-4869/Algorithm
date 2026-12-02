@@ -1,6 +1,6 @@
 template<class T=ll>
 class TreeContourSum {
-    struct Entry { int center;ll distance; };
+    struct Entry { ll distance;int center,all_index=0,below_index=0; };
     struct Bucket {
         vl coords;
         vector<T> bit;
@@ -8,8 +8,8 @@ class TreeContourSum {
             sort(coords.begin(),coords.end());coords.erase(unique(coords.begin(),coords.end()),coords.end());
             bit.resize(coords.size()+1);
         }
-        void add(ll distance,const T& delta){
-            size_t j=lower_bound(coords.begin(),coords.end(),distance)-coords.begin()+1;
+        int index(ll distance)const{return lower_bound(coords.begin(),coords.end(),distance)-coords.begin()+1;}
+        void add(size_t j,const T& delta){
             for(;j<bit.size();j+=j&-j)bit[j]+=delta;
         }
         T prefix(ll distance)const{
@@ -28,13 +28,25 @@ class TreeContourSum {
         if(!values.empty()&&values.size()!=n)std::abort();
         all_.resize(n);below_.resize(n);
         for(const auto& path:ancestors_)for(size_t i=0;i<path.size();++i){
-            const auto [center,distance]=path[i];
-            all_[center].coords.push_back(distance);
-            if(i+1<path.size())below_[path[i+1].center].coords.push_back(distance);
+            const auto& e=path[i];
+            all_[e.center].coords.push_back(e.distance);
+            if(i+1<path.size())below_[path[i+1].center].coords.push_back(e.distance);
         }
         for(auto& bucket:all_)bucket.prepare();
         for(auto& bucket:below_)bucket.prepare();
-        for(size_t v=0;v<values.size();++v)add(static_cast<int>(v),values[v]);
+        for(size_t v=0;v<n;++v){
+            auto& path=ancestors_[v];
+            for(size_t i=0;i<path.size();++i){
+                auto& e=path[i];
+                auto& all=all_[e.center];
+                e.all_index=all.index(e.distance);
+                if(!values.empty())all.add(e.all_index,values[v]);
+                if(i+1==path.size())continue;
+                auto& below=below_[path[i+1].center];
+                e.below_index=below.index(e.distance);
+                if(!values.empty())below.add(e.below_index,values[v]);
+            }
+        }
     }
 public:
     explicit TreeContourSum(const graph& g,const vector<T>& values={}){
@@ -43,7 +55,7 @@ public:
         for(int v=0;v<static_cast<int>(g.size());++v){
             const auto& path=decomposition.ancestors(v);
             ancestors_[v].reserve(path.size());
-            for(auto [center,distance]:path)ancestors_[v].push_back({static_cast<int>(center),distance});
+            for(auto [center,distance]:path)ancestors_[v].push_back({distance,static_cast<int>(center)});
         }
         prepare(values);
     }
@@ -69,7 +81,7 @@ public:
             work.emplace_back(center,-1,0);
             while(!work.empty()){
                 const auto [v,parent,d]=work.back();work.pop_back();
-                ancestors_[v].push_back({center,d});
+                ancestors_[v].push_back({d,center});
                 for(const auto [to,w]:g[v])if(to!=parent&&!removed[to]){
                     if(w>LLONG_MAX-d)std::abort();
                     work.emplace_back(to,v,d+w);
@@ -84,9 +96,9 @@ public:
         check(v);
         const auto& path=ancestors_[v];
         for(size_t i=0;i<path.size();++i){
-            const auto [center,distance]=path[i];
-            all_[center].add(distance,delta);
-            if(i+1<path.size())below_[path[i+1].center].add(distance,delta);
+            const auto& e=path[i];
+            all_[e.center].add(e.all_index,delta);
+            if(i+1<path.size())below_[path[i+1].center].add(e.below_index,delta);
         }
     }
     T sum(int v,ll l,ll r)const{
@@ -96,7 +108,9 @@ public:
         if(l==r)return answer;
         const auto& path=ancestors_[v];
         for(size_t i=0;i<path.size();++i){
-            const auto [center,distance]=path[i];
+            const auto& e=path[i];
+            const int center=e.center;
+            const ll distance=e.distance;
             if(r<=distance)continue;
             const ll low=l<=distance?0:l-distance,high=r-distance;
             answer+=all_[center].prefix(high)-all_[center].prefix(low);
@@ -116,6 +130,7 @@ graphは辺の長さ1、Graphは非負の辺重み。距離はlong longに収ま
 頂点は0始まり。sumは距離が[l,r)の頂点を集計し、頂点自身の距離は0。負の境界も指定できる。
 valuesを省略または空にすると全頂点0。指定時は頂点数と同じ長さ。
 Tは零と加減算を持ち、途中の集計が型に収まること。領域O(N log(N+2)+1)。
+重心ごとのFenwick木の更新位置を構築時に保存し、addでの二分探索を省く。
 
 使える関数一覧
 TreeContourSum<T> cs(g,values={}); // graph/Graphから構築 O(N log^2(N+2)+1)

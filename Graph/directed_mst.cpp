@@ -14,8 +14,10 @@ namespace directed_mst_detail {
             if(i){nodes[i].cost+=cost;nodes[i].lazy+=cost;}
         }
         void push(int i){
-            add(nodes[i].left,nodes[i].lazy);
-            add(nodes[i].right,nodes[i].lazy);
+            const auto lazy=nodes[i].lazy;
+            if(lazy==0)return;
+            add(nodes[i].left,lazy);
+            add(nodes[i].right,lazy);
             nodes[i].lazy=0;
         }
         int meld(int a,int b){
@@ -132,6 +134,7 @@ optional<DirectedMSTResult> directed_mst(const vector<vector<Entry>>& g,int root
 根から全頂点に到達する最小費用の有向全域木。存在しなければnullopt。
 costは__int128。parent[root]=root、edge_id[root]=-1。
 辺列版のedge_idは入力順。隣接リスト版は頂点0から各リストを順に走査した番号。
+縮約に使うヒープは保留中の重み補正が0なら子への伝播を省く。
 
 使える関数一覧
 directed_mst(N,edges,root); // optional<DirectedMSTResult>: vector<tu>の有向全域木

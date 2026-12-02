@@ -33,10 +33,9 @@ class RangeMajority {
         }
         nodes_[y].left=join(x,nodes_[y].left);pull(y);return y;
     }
-    void insert(int x,ll key){
-        auto [it,inserted]=roots_.try_emplace(key,-1);
-        auto [a,b]=split(it->second,x);
-        it->second=join(join(a,x),b);
+    void insert(int x,int& root){
+        auto [a,b]=split(root,x);
+        root=join(join(a,x),b);
     }
     void erase(int x,ll key){
         auto it=roots_.find(key);
@@ -62,7 +61,7 @@ public:
         std::mt19937_64 rng(static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
         for(int i=0;i<n_;++i){
             nodes_[i].priority=rng();
-            insert(i,values_[i]);
+            insert(i,roots_.try_emplace(values_[i],-1).first->second);
             votes_[base_+i]={values_[i],1};
         }
         for(int i=base_-1;i>0;--i)votes_[i]=combine(votes_[2*i],votes_[2*i+1]);
@@ -72,9 +71,9 @@ public:
     void set(int i,ll value){
         check(i);
         if(values_[i]==value)return;
-        roots_.try_emplace(value,-1);
+        auto& root=roots_.try_emplace(value,-1).first->second;
         erase(i,values_[i]);
-        values_[i]=value;insert(i,value);
+        values_[i]=value;insert(i,root);
         int j=base_+i;
         votes_[j]={value,1};
         while((j/=2)>0)votes_[j]=combine(votes_[2*j],votes_[2*j+1]);
@@ -90,6 +89,7 @@ public:
         }
         const auto candidate=combine(a,b);
         if(candidate.count==0)return nullopt;
+        if(candidate.count>length/2)return candidate.value;
         const int root=roots_.find(candidate.value)->second;
         if(rank(root,r)-rank(root,l)>length/2)return candidate.value;
         return nullopt;
@@ -101,6 +101,7 @@ public:
 添字は0始まり、区間は半開。過半数は出現回数が長さの半分を厳密に超える値。
 候補をセグ木で求め、値ごとのTreapで実際の出現回数を確認する。空区間はnullopt。
 Nは2^29以下。更新値の事前登録は不要。Treapの時間計算量は期待値。
+相殺後に残った候補数が過半数なら、出現位置の照会を省く。
 
 使える関数一覧
 RangeMajority rm(a);     // vlから構築 期待O(N log(N+2))、領域O(N+1)
