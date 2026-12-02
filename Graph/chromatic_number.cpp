@@ -1,14 +1,36 @@
-int chromatic_number(int n,const vp& edges){
-    if(n<0||n>20)std::abort();
-    vector<unsigned> adjacent(n);
-    for(auto [u,v]:edges){
-        if(u<0||u>=n||v<0||v>=n)std::abort();
-        if(u==v)return -1;
-        adjacent[u]|=1u<<v;
-        adjacent[v]|=1u<<u;
-    }
-    if(n==0)return 0;
+namespace chromatic_number_detail {
+int solve(const vector<unsigned>& adjacent){
+    const int n=adjacent.size();
+    if(n<=1)return n;
     const unsigned limit=1u<<n;
+    const unsigned full=limit-1;
+    for(bool complement:{false,true}){
+        unsigned unseen=full;
+        int combined=0;
+        while(unseen!=0){
+            unsigned component=unseen&-unseen,pending=component;
+            unseen^=component;
+            while(pending!=0){
+                const int v=std::countr_zero(pending);
+                pending&=pending-1;
+                const unsigned next=unseen&(complement?~adjacent[v]:adjacent[v]);
+                component|=next;
+                pending|=next;
+                unseen^=next;
+            }
+            if(component==full)break;
+            array<int,20> vertices;
+            int count=0;
+            for(unsigned bits=component;bits;bits&=bits-1)vertices[count++]=std::countr_zero(bits);
+            vector<unsigned> subgraph(count);
+            for(int i=0;i<count;++i)for(int j=0;j<count;++j){
+                subgraph[i]|=((adjacent[vertices[i]]>>vertices[j])&1u)<<j;
+            }
+            const int colors=solve(subgraph);
+            combined=complement?combined+colors:max(combined,colors);
+        }
+        if(combined!=0)return combined;
+    }
     vector<int> independent(limit),coefficient(limit+1);
     independent[0]=1;
     coefficient[1]=(n%2==0?1:-1);
@@ -55,6 +77,19 @@ int chromatic_number(int n,const vp& edges){
     }
     return high;
 }
+}
+
+int chromatic_number(int n,const vp& edges){
+    if(n<0||n>20)std::abort();
+    vector<unsigned> adjacent(n);
+    for(auto [u,v]:edges){
+        if(u<0||u>=n||v<0||v>=n)std::abort();
+        if(u==v)return -1;
+        adjacent[u]|=1u<<v;
+        adjacent[v]|=1u<<u;
+    }
+    return chromatic_number_detail::solve(adjacent);
+}
 
 template<class Entry>
     requires (std::same_as<Entry,ll>||std::same_as<Entry,pll>)
@@ -76,6 +111,7 @@ int chromatic_number(const vector<vector<Entry>>& g){
 0始まりの無向グラフ。0<=N<=20。ループがあれば-1、空グラフなら0。
 多重辺は1本と同じ扱い。Graphの重みは使わず、どちら向きの登録も無向辺とみなす。
 包除原理で独立集合の被覆数を数える。上界より大きい互いに素な法の積を使うので判定は厳密。
+連結成分は答えの最大、補グラフの連結成分は答えの和を用いる。
 
 使える関数一覧
 chromatic_number(N,edges); // int: vpの無向辺から最小の色数 O(M+2^N log^2(N+1))

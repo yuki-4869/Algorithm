@@ -18,6 +18,28 @@ namespace tree_distance_frequency_detail {
 std::vector<long long> tree_distance_frequency(const graph& g) {
     if (g.size() > (1u<<23)) std::abort();
     const int n=static_cast<int>(g.size());
+    if(n==0)return {};
+    if(std::all_of(g.begin(),g.end(),[](const auto& row){return row.size()<=2;})){
+        if(n==1){if(!g.front().empty())std::abort();return {0};}
+        const auto endpoint=std::find_if(g.begin(),g.end(),[](const auto& row){return row.size()==1;});
+        if(endpoint==g.end())std::abort();
+        int v=endpoint-g.begin(),parent=-1;
+        for(int length=1;length<=n;++length){
+            int next=-1,reverse_edges=0;
+            for(ll u:g[v]){
+                if(u<0||u>=n||u==v)std::abort();
+                if(u==parent)++reverse_edges;
+                else if(next!=-1)std::abort();
+                else next=static_cast<int>(u);
+            }
+            if(reverse_edges!=(parent!=-1)||(next==-1)!=(length==n))std::abort();
+            parent=v;
+            v=next;
+        }
+        std::vector<long long> result(n);
+        for(int d=1;d<n;++d)result[d]=n-d;
+        return result;
+    }
     const CentroidDecomposition decomposition(g);
     std::vector<std::vector<int>> whole(n),branch(n);
     auto increment=[](std::vector<int>& histogram,int d){
@@ -85,10 +107,11 @@ std::vector<long long> tree_distance_frequency(const vector<vector<Entry>>& g){
 0始まりの無向木。graph/Graphを渡せる。Graphの重みは使わず、距離は辺数で数える。両方向に各辺を1回登録する。N<=2^23、空の木に対応。
 centroid_decomposition.cppを先に貼る。codecfではatcoder/convolutionを追加。
 長さNの結果で、添字dが距離dの異なる無順序頂点対の数。添字0は0。
+パスでは距離d>=1の組数はN-d。パスの検証と全距離の答えの構築はO(N)時間・領域。
 
 使える関数一覧
 tree_distance_frequency(g); // vector<long long>: graph/Graphの距離別頂点対数
-                            // 時間O(N log^2(N+2))、追加領域O(N log(N+2))
+                            // 時間O(N log^2 N)、追加領域O(N log N)
 
 基本の関数
 graph g={{1},{0,2},{1,3},{2}};

@@ -32,7 +32,11 @@ public:
     }
 
     void clear() {
-        for (int value : values_) positions_[value] = -1;
+        if (values_.size() > positions_.size() / 4) {
+            std::fill(positions_.begin(), positions_.end(), -1);
+        } else {
+            for (int value : values_) positions_[value] = -1;
+        }
         values_.clear();
     }
 
@@ -47,6 +51,7 @@ private:
 - 参照URL https://github.com/yuki-4869/Algorithm/blob/main/Heuristic/indexed_set.cpp
 - 対象は整数 [0,universe)。添字は0-indexed。削除は末尾の値と入れ替えるため列順は変わる。
 - values() は内部列を参照する。変更後は取り直す。一様な要素を選ぶときは非空を確認する。
+- clearは保持数がuniverseの1/4を超えるとき、添字表を連続領域として初期化する。
 
 使える関数一覧
 ahc::IndexedSet active(universe)  空集合を作る                  O(universe)

@@ -7,14 +7,14 @@ FPSMint lagrange_consecutive(const FPSVector& values,FPSMint x){
     fps_detail::require(count<=FPSMint::mod());
     if(x.val()<count)return values[x.val()];
     const auto& table=fps_detail::factorials(count-1);
-    FPSVector prefix(count+1,1),suffix(count+1,1);
-    for(ll i=0;i<count;i++)prefix[i+1]=prefix[i]*(x-i);
-    for(ll i=count;i--;)suffix[i]=suffix[i+1]*(x-i);
-    FPSMint answer=0;
-    for(ll i=0;i<count;i++){
-        FPSMint term=values[i]*prefix[i]*suffix[i+1]*table.ifac[i]*table.ifac[count-1-i];
+    FPSVector prefix(count,1);
+    for(ll i=1;i<count;i++)prefix[i]=prefix[i-1]*FPSMint::raw(x.val()-int(i-1));
+    FPSMint answer=0,suffix=1;
+    for(ll i=count;i--;){
+        FPSMint term=values[i]*prefix[i]*suffix*table.ifac[i]*table.ifac[count-1-i];
         if((count-1-i)&1)term=-term;
         answer+=term;
+        suffix*=FPSMint::raw(x.val()-int(i));
     }
     return answer;
 }
@@ -42,8 +42,23 @@ FPSVector stirling2_row(ll n){
     fps_detail::require(0<=n&&n<FPSMint::mod());
     const auto& table=fps_detail::factorials(n);
     FPS first(n+1),second(n+1);
+    first[0]=FPSMint(n==0);
+    if(n>0)first[1]=1;
+    vector<int> primes;
+    for(int i=2;i<=n;++i){
+        if(first[i]==FPSMint(0)){
+            first[i]=FPSMint::raw(i).pow(n);
+            primes.push_back(i);
+        }
+        for(int p:primes){
+            const ll product=ll(i)*p;
+            if(product>n)break;
+            first[product]=first[i]*first[p];
+            if(i%p==0)break;
+        }
+    }
     for(ll i=0;i<=n;i++){
-        first[i]=FPSMint(i).pow(n)*table.ifac[i];second[i]=table.ifac[i];
+        first[i]*=table.ifac[i];second[i]=table.ifac[i];
         if(i&1)second[i]=-second[i];
     }
     return (first*second).pre(n+1);
@@ -125,12 +140,13 @@ Stirling数とBell数・整数分割数は0<=n<mod、Bernoulli数は0<=n<mod-1�
 第一種は倍長化とTaylor shift、整数分割はEulerの五角数定理とFPS逆元を用いる。
 Bernoulli数はX/(exp(X)-1)の定義、B_1=-1/2。Bell(0)=partition(0)=1。
 各NTT長は選択したFPSの制限内であること。無効な引数はNDEBUG時も無言で停止。
+Lagrangeの後ろ側の積は1個の変数で更新。第二種は素数だけ累乗し、合成数の累乗を線形篩で得る。
 
 使える関数一覧
 FPSMint   lagrange_consecutive(y,x)      連続点0..N-1からの評価 / O(N)
 FPSVector binomial_transform(a)         二項変換 / O(M(N))
 FPSVector inverse_binomial_transform(a) 逆二項変換 / O(M(N))
-FPSVector stirling2_row(n)              S(n,0..n) / O(M(n)+n log n)
+FPSVector stirling2_row(n)              S(n,0..n) / O(M(n)+n)
 FPSVector stirling1_signed(n)           符号付き第一種Stirling数 / O(M(n))
 FPSVector stirling1_unsigned(n)         符号なし第一種Stirling数 / O(M(n))
 FPSVector bernoulli_numbers(n)          B_0..B_n / O(M(n))

@@ -22,12 +22,18 @@ struct WaveletMatrix {
             build(copy);
             return;
         }
-        values = a;
-        sort(values.begin(), values.end());
-        values.erase(
-            unique(values.begin(), values.end()),
-            values.end()
-        );
+        vector<int> cur;
+        if constexpr (std::integral<T>) {
+            assign_integral_codes(a,cur);
+        } else {
+            values = a;
+            sort(values.begin(), values.end());
+            values.erase(unique(values.begin(), values.end()),values.end());
+            if(values.size()>1){
+                cur.resize(n);
+                for(int i=0;i<n;++i)cur[i]=lower_bound(values.begin(),values.end(),a[i])-values.begin();
+            }
+        }
 
         sigma = values.size();
 
@@ -41,17 +47,6 @@ struct WaveletMatrix {
             return;
         }
 
-        vector<int> cur(n);
-
-        for (int i = 0; i < n; i++) {
-            cur[i] =
-                lower_bound(
-                    values.begin(),
-                    values.end(),
-                    a[i]
-                ) - values.begin();
-        }
-
         bit_sum.assign(
             log,
             vector<int>(n + 1, 0)
@@ -60,7 +55,7 @@ struct WaveletMatrix {
         mid.assign(log, 0);
 
         vector<int> next(n);
-        for (int level = log - 1; level >= 0; level--) {
+        for (int level = log - 1; level > 0; level--) {
             int lo = 0, hi = n - 1;
             auto& prefix = bit_sum[level];
             for (int i = 0; i < n; i++) {
@@ -75,7 +70,45 @@ struct WaveletMatrix {
             reverse(next.begin() + lo, next.end());
             cur.swap(next);
         }
+        auto& prefix=bit_sum[0];
+        for(int i=0;i<n;++i)prefix[i+1]=prefix[i]+(cur[i]&1);
+        mid[0]=n-prefix[n];
     }
+
+private:
+    void assign_integral_codes(const vector<T>& a,vector<int>& codes) requires std::integral<T> {
+        values.clear();
+        if(a.empty())return;
+        if constexpr(sizeof(T)<=sizeof(uint64_t)){
+            const auto [smallest,largest]=minmax_element(a.begin(),a.end());
+            const auto base=static_cast<uint64_t>(*smallest);
+            const auto span=static_cast<uint64_t>(*largest)-base;
+            if(span==0){values.push_back(*smallest);return;}
+            if(span<static_cast<uint64_t>(n)*2){
+                vector<int> table(span+1,-1);
+                for(T x:a)table[static_cast<uint64_t>(x)-base]=0;
+                for(size_t i=0;i<table.size();++i)if(table[i]==0){
+                    table[i]=values.size();
+                    values.push_back(static_cast<T>(base+i));
+                }
+                codes.resize(n);
+                for(int i=0;i<n;++i)codes[i]=table[static_cast<uint64_t>(a[i])-base];
+                return;
+            }
+        }
+        vector<pair<T,int>> indexed;
+        indexed.reserve(n);
+        for(int i=0;i<n;++i)indexed.emplace_back(a[i],i);
+        sort(indexed.begin(),indexed.end());
+        values.reserve(n);
+        codes.resize(n);
+        for(auto [value,index]:indexed){
+            if(values.empty()||values.back()!=value)values.push_back(value);
+            codes[index]=values.size()-1;
+        }
+    }
+
+public:
 
     int ones(int level, int l, int r) const {
         return
@@ -308,6 +341,7 @@ struct WaveletMatrix {
 構築の入力長はINT_MAX未満。各段の安定分割の作業配列を使い回す。
 内部で座標圧縮するため、負数・long longも使用できる。
 kth_smallest/kth_largestは0<=k<r-l。prev/nextが存在しなければnullopt。
+64ビット以下の整数で値の幅が2N未満なら直接参照で圧縮し、構築はO(NB)。Bは順位のビット数（最低1）。
 
 使える関数一覧
 WaveletMatrix<ll> wm(A);                       // 配列 A から構築 O(N log N)

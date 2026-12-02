@@ -42,6 +42,16 @@ public:
     }
 
     void take_into(std::vector<Candidate>& result) {
+        if (width_ == 1) {
+            result.clear();
+            if (!candidates_.empty()) {
+                auto best = std::max_element(candidates_.begin(), candidates_.end(),
+                    [](const Candidate& lhs,const Candidate& rhs) { return lhs.score < rhs.score; });
+                result.push_back(std::move(*best));
+            }
+            clear();
+            return;
+        }
         auto& indices = indices_;
         indices.resize(candidates_.size());
         std::iota(indices.begin(), indices.end(), std::size_t(0));
@@ -122,6 +132,7 @@ private:
 - 候補に保存するのはスコア・親・遷移情報。状態の生成と手順の復元は呼び出し側で行う。
 - 浮動小数のスコアにNaNを渡さない。Moveには小さい値型を推奨する。
 - 同じbeamと出力vectorを使い回すと、take_intoで層ごとの確保を減らせる。
+- 幅1の取り出しは最良候補を1回の走査で選ぶ。
 
 使える関数一覧
 ahc::BeamSelection<Move,Score> beam(width,deduplicate=false)  空の候補集合を作る          O(1)

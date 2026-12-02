@@ -22,6 +22,8 @@ std::optional<SteinerTreeResult> minimum_steiner_tree(
     if (terminals.size() <= 1) return SteinerTreeResult{};
 
     constexpr long long infinity = LLONG_MAX;
+    const int root = terminals.back();
+    terminals.pop_back();
     const int masks = 1 << terminals.size();
     std::vector<std::vector<long long>> dist(masks,std::vector<long long>(n,infinity));
     std::vector<std::vector<int>> trace(masks,std::vector<int>(n));
@@ -52,6 +54,7 @@ std::optional<SteinerTreeResult> minimum_steiner_tree(
             const auto [d,u] = queue.back();
             queue.pop_back();
             if (d != costs[u]) continue;
+            if (mask == masks-1 && u == root) break;
             for (const auto [v,id,w] : adj[u]) {
                 const auto sum = static_cast<unsigned long long>(d)+w;
                 if (sum < static_cast<unsigned long long>(costs[v])) {
@@ -64,12 +67,12 @@ std::optional<SteinerTreeResult> minimum_steiner_tree(
         }
     }
 
-    const auto best = std::min_element(dist.back().begin(),dist.back().end());
-    if (*best == infinity) return std::nullopt;
-    std::vector<std::pair<int,int>> pending{{masks-1,static_cast<int>(best-dist.back().begin())}};
+    const auto best = dist.back()[root];
+    if (best == infinity) return std::nullopt;
+    std::vector<std::pair<int,int>> pending{{masks-1,root}};
     std::vector<std::vector<bool>> used(masks,std::vector<bool>(n));
     atcoder::dsu components(n);
-    SteinerTreeResult result{*best,{}};
+    SteinerTreeResult result{best,{}};
     while (!pending.empty()) {
         const auto [mask,v] = pending.back();
         pending.pop_back();
@@ -123,6 +126,7 @@ codecfではatcoder/dsuを追加。
 自己ループは同じ行に2項目で1本。
 
 隣接リスト版の辺番号はu<vの項目と各自己ループの先頭を頂点順・行内順に読んだ順番。
+指定頂点を1つ固定し、他の指定頂点の部分集合でDPを行う。全体の状態は固定した頂点で求める。
 
 使える関数一覧
 minimum_steiner_tree(n,edges,terminals); // optional<SteinerTreeResult>: 最小重みで指定頂点を結ぶ木

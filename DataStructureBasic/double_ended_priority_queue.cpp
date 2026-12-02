@@ -23,11 +23,19 @@ class DoubleEndedPriorityQueue {
         const size_t n=values_.size();
         while(i<n/2){
             const size_t left=2*i+1,right=left+1;
-            size_t best=left;
-            if(right<n&&better(right,best,minimum))best=right;
-            for(size_t child=left;child<=right&&child<n/2;++child){
-                const size_t begin=2*child+1,end=std::min(n,begin+2);
-                for(size_t j=begin;j<end;++j)if(better(j,best,minimum))best=j;
+            size_t best;
+            if(right<(n-1)/2){
+                const size_t a=2*left+1,b=2*right+1;
+                const size_t x=better(a+1,a,minimum)?a+1:a;
+                const size_t y=better(b+1,b,minimum)?b+1:b;
+                best=better(y,x,minimum)?y:x;
+            }else{
+                best=left;
+                if(right<n&&better(right,best,minimum))best=right;
+                for(size_t child=left;child<=right&&child<n/2;++child){
+                    const size_t begin=2*child+1,end=std::min(n,begin+2);
+                    for(size_t j=begin;j<end;++j)if(better(j,best,minimum))best=j;
+                }
             }
             if(!better(best,i,minimum))break;
             swap(values_[best],values_[i]);
@@ -78,6 +86,7 @@ public:
 順序はCompareで定める。デフォルトは昇順。等しい要素を複数登録できる。
 空のキューの参照・削除は不可。min/maxの参照はpush/popをまたいで保持しない。
 要素の比較・コピー・移動をO(1)として計算量を記載する。
+下へ移すとき、4個の孫がそろう段では孫から候補を選ぶ。
 
 使える関数一覧
 DoubleEndedPriorityQueue<T,Compare> q(v={},compare={}); // vから構築 O(N)

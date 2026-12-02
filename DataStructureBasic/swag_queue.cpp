@@ -2,16 +2,22 @@ template<class S,S(*op)(S,S),S(*e)()>
 class SwagQueue{
     struct Node{S value,aggregate;};
     std::vector<Node> in_,out_;
-    void prepare_(){
-        if(!out_.empty())return;
-        std::vector<Node> next;
-        next.reserve(in_.size());
-        for(auto it=in_.rbegin();it!=in_.rend();++it){
-            S aggregate=next.empty()?it->value:op(it->value,next.back().aggregate);
-            next.push_back({it->value,aggregate});
+    void transfer_after_pop(){
+        out_.reserve(in_.size()-1);
+        struct Transfer {
+            std::vector<Node>& out;
+            bool committed=false;
+            ~Transfer(){if(!committed)out.clear();}
+        } transfer{out_};
+        const auto& last=in_.back().value;
+        out_.push_back({last,last});
+        for(std::size_t i=in_.size()-1;i>1;){
+            const auto& value=in_[--i].value;
+            S aggregate=op(value,out_.back().aggregate);
+            out_.push_back({value,std::move_if_noexcept(aggregate)});
         }
-        out_.swap(next);
         in_.clear();
+        transfer.committed=true;
     }
 public:
     SwagQueue()=default;
@@ -23,8 +29,9 @@ public:
     }
     void pop(){
         if(empty())std::abort();
-        prepare_();
-        out_.pop_back();
+        if(!out_.empty())out_.pop_back();
+        else if(in_.size()==1)in_.pop_back();
+        else transfer_after_pop();
     }
     S front()const{
         if(empty())std::abort();
@@ -48,6 +55,7 @@ frontとall_prodは値を返す。返り値の変更はキューに影響しな�
 push/popは償却O(1)。1回のpopは要素の移し替えで最悪O(N)。front/all_prodは最悪O(1)。
 vectorの容量は削除後も保持するため、確保領域は過去最大の要素数Pに対してO(P)。
 標準ヘッダーだけを使い、基本テンプレート以外のincludeは不要。
+先頭側への移し替えには削除する要素を含めず、先頭側の確保領域を再利用する。
 
 使える関数一覧
 SwagQueue<S,op,e> q;  // 空キューを構築 O(1)

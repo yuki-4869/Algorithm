@@ -9,17 +9,18 @@ class SlopeTrick{
         right_.push_back(x-add_right_);
         push_heap(right_.begin(),right_.end(),greater<LL>());
     }
-    LL pop_left(){
-        pop_heap(left_.begin(),left_.end());
-        LL x=left_.back()+add_left_;
-        left_.pop_back();
-        return x;
-    }
-    LL pop_right(){
-        pop_heap(right_.begin(),right_.end(),greater<LL>());
-        LL x=right_.back()+add_right_;
-        right_.pop_back();
-        return x;
+    template<class Compare>
+    static void replace_top(vector<LL>& heap,LL value,Compare compare){
+        const size_t n=heap.size();
+        size_t i=0;
+        while(i<n/2){
+            size_t child=2*i+1;
+            if(child+1<n&&compare(heap[child],heap[child+1]))++child;
+            if(!compare(value,heap[child]))break;
+            heap[i]=heap[child];
+            i=child;
+        }
+        heap[i]=value;
     }
 public:
     explicit SlopeTrick(LL c=0):minimum_(c){}
@@ -34,18 +35,18 @@ public:
     void add_const(LL c){minimum_+=c;}
     void add_a_minus_x(LL a){
         if(!right_.empty() && right_.front()+add_right_<a){
-            LL r=pop_right();
+            const LL r=right_.front()+add_right_;
             minimum_+=a-r;
-            push_right(a);
+            replace_top(right_,a-add_right_,greater<LL>());
             a=r;
         }
         push_left(a);
     }
     void add_x_minus_a(LL a){
         if(!left_.empty() && left_.front()+add_left_>a){
-            LL l=pop_left();
+            const LL l=left_.front()+add_left_;
             minimum_+=l-a;
-            push_left(a);
+            replace_top(left_,a-add_left_,less<LL>());
             a=l;
         }
         push_right(a);
@@ -93,6 +94,7 @@ merge(other)はf+=other.fとしotherをf(x)=0へ初期化。自分自身ならf*
 Kは保持中の折れ点数（重複込み）。sizeは異なる座標数ではない。K<=1の計算量はO(1)と読む。
 vectorの再確保を含め、折れ線追加の計算量は償却。evalはO(K)なので頻繁な点照会には注意。
 通常のコピーはO(K)時間・領域で独立した関数を作る。公開API以外の内部状態は直接操作しない。
+折れ点の移し替えでは、必要に応じてヒープの根を置換し、1回の下降で順序を回復する。
 
 使える関数一覧
 SlopeTrick st(c=0);          // f(x)=cを構築 O(1)時間・領域

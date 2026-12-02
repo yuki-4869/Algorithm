@@ -132,12 +132,10 @@ struct AhoCorasick {
         do { if (!(built)) std::abort(); } while (false);
 
         vector<long long> count(nodes.size(), 0);
-
+        const Node* table = nodes.data();
         int state = 0;
-
         for (char c : s) {
-            state = transition(state, c);
-
+            state = table[state].next[char_id(c)];
             count[state]++;
         }
 
@@ -146,9 +144,8 @@ struct AhoCorasick {
             i >= 1;
             i--
         ) {
-            int v = bfs_order[i];
-
-            count[nodes[v].fail] += count[v];
+            const int v = bfs_order[i];
+            if (const auto visits = count[v]; visits != 0) count[table[v].fail] += visits;
         }
 
         vector<long long> result(
@@ -191,6 +188,7 @@ struct AhoCorasick {
 既定は英小文字a-z。全パターンをaddしてからbuildする。build後の追加は不可。
 空文字列は登録不可。同じ文字列の重複登録・重なりのある出現も別々に数える。
 入力文字はテンプレートの文字集合に含まれること。cnt[id]はaddが返したIDで参照する。
+count_eachはテキストを遷移表で走査し、出現数が正の状態だけ失敗リンクへ伝播する。
 
 使える関数一覧
 AhoCorasick<> ac;                              // a-z 用で初期化

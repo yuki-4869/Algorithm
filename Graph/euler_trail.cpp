@@ -36,31 +36,33 @@ vector<ll> EulerTrail(ll n,vector<pair<ll,ll>> e,bool directed=false){
     auto next=offset;
     for(size_t i=0;i<m;++i){
         auto [a,b]=e[i];
-        adjacent[next[a]++]=i;
+        adjacent[next[a]++]=directed?static_cast<size_t>(b):i;
         if(!directed)adjacent[next[b]++]=i;
     }
     copy(offset.begin(),offset.end(),next.begin());
     vector<unsigned char> used(directed?0:m);
-    vector<ll> stack,answer;
-    stack.reserve(m+1);
-    answer.reserve(m+1);
-    stack.push_back(start);
-    while(!stack.empty()){
-        const ll v=stack.back();
+    vector<ll> answer(m+1);
+    size_t stack_size=1,remaining=m+1;
+    answer[0]=start;
+    while(stack_size!=0){
+        const ll v=answer[stack_size-1];
         auto& i=next[v];
         if(!directed)while(i<offset[v+1]&&used[adjacent[i]])++i;
         if(i==offset[v+1]){
-            answer.push_back(v);
-            stack.pop_back();
+            --stack_size;
+            answer[--remaining]=v;
         }else{
-            const size_t edge=adjacent[i++];
-            if(!directed)used[edge]=1;
-            auto [a,b]=e[edge];
-            stack.push_back(a^b^v);
+            const size_t item=adjacent[i++];
+            if(directed){
+                answer[stack_size++]=static_cast<ll>(item);
+            }else{
+                used[item]=1;
+                auto [a,b]=e[item];
+                answer[stack_size++]=a^b^v;
+            }
         }
     }
-    if(answer.size()!=m+1)return {};
-    reverse(answer.begin(),answer.end());
+    if(remaining!=0)return {};
     return answer;
 }
 
@@ -92,6 +94,7 @@ std::vector<long long> EulerTrail(const std::vector<std::vector<Entry>>& adjacen
 
 隣接リスト版はgraph/Graph。無向辺は両方向に登録する。Graphの辺重みは使わない。
 自己ループは同じ行に2項目で1本。 directed=trueでは各隣接項目を有向辺1本とする。
+探索中の頂点と確定した頂点列は、一つの配列を両端から使って格納する。
 
 使える関数一覧
 EulerTrail(N,edges);       // vector<ll>: 無向オイラー路 O(N+M)

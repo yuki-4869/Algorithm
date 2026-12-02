@@ -70,6 +70,63 @@ class DynamicTreeSubtreeSum {
         make_root(u);access(v);
         return u==v||tree_[u].parent>=0;
     }
+    template<class Entry>
+    void build_forest(const vector<vector<Entry>>& g){
+        const int n=size();
+        vector<int> parent(n,-2),order;
+        order.reserve(n);
+        for(int root=0;root<n;++root){
+            if(parent[root]!=-2)continue;
+            size_t first=order.size();
+            parent[root]=-1;
+            order.push_back(root);
+            for(size_t i=first;i<order.size();++i){
+                const int u=order[i];
+                int reverse_edges=0;
+                for(const auto& entry:g[u]){
+                    ll v;
+                    if constexpr(std::same_as<Entry,ll>)v=entry;
+                    else v=entry.first;
+                    if(v<0||v>=n||v==u)std::abort();
+                    if(v==parent[u]){++reverse_edges;continue;}
+                    if(parent[v]!=-2)std::abort();
+                    parent[v]=u;
+                    order.push_back(static_cast<int>(v));
+                }
+                if(reverse_edges!=(parent[u]>=0))std::abort();
+            }
+        }
+        vector<int> subtree(n,1),heavy(n,-1);
+        for(auto it=order.rbegin();it!=order.rend();++it){
+            const int u=*it,p=parent[u];
+            if(p<0)continue;
+            subtree[p]+=subtree[u];
+            if(heavy[p]<0||subtree[u]>subtree[heavy[p]])heavy[p]=u;
+            tree_[p].total+=tree_[u].total;
+        }
+        for(int u:order){
+            const int p=parent[u];
+            if(p>=0&&heavy[p]!=u)tree_[p].extra+=tree_[u].total;
+        }
+        vector<int> path;
+        auto assemble=[&](auto&& self,int l,int r,int p)->int{
+            if(l==r)return -1;
+            const int mid=l+(r-l)/2,v=path[mid];
+            auto& node=tree_[v];
+            node.parent=p;
+            node.child[0]=self(self,l,mid,v);
+            node.child[1]=self(self,mid+1,r,v);
+            pull(v);
+            return v;
+        };
+        for(int u:order){
+            const int p=parent[u];
+            if(p>=0&&heavy[p]==u)continue;
+            path.clear();
+            for(int v=u;v>=0;v=heavy[v])path.push_back(v);
+            assemble(assemble,0,static_cast<int>(path.size()),p);
+        }
+    }
 public:
     explicit DynamicTreeSubtreeSum(int n):tree_(n<0?0:n){if(n<0)std::abort();}
     explicit DynamicTreeSubtreeSum(const vector<T>& values):DynamicTreeSubtreeSum(length(values.size())){
@@ -81,13 +138,7 @@ public:
         :DynamicTreeSubtreeSum(length(g.size())){
         if(!values.empty()&&values.size()!=g.size())std::abort();
         for(size_t v=0;v<values.size();++v)tree_[v].value=tree_[v].total=values[v];
-        for(int u=0;u<size();++u)for(const auto& entry:g[u]){
-            ll v;
-            if constexpr(std::same_as<Entry,ll>)v=entry;
-            else v=entry.first;
-            if(v<0||v>=size()||u==v)std::abort();
-            if(u<v&&!link(u,static_cast<int>(v)))std::abort();
-        }
+        build_forest(g);
     }
     int size()const{return static_cast<int>(tree_.size());}
     bool same(int u,int v){check(u);check(v);return expose(u,v);}
@@ -122,12 +173,13 @@ valuesは各頂点の値。省略または空なら全頂点0。Tは零と可換
 返り値・中間の集計はTに収まること。linkの閉路・cutの存在しない辺はfalse。
 subtree_sum(root,v)はrootを根にしたときのv自身を含む部分木和。非連結ならnullopt。
 Link-Cut Treeで優先路以外の子の和も管理する。照会も補助木を書き換える。
-保持領域O(N+1)、辺・集計の操作は償却O(log(N+2))。
+保持領域O(N)、辺・集計の操作は償却O(log N)。
+森からの構築では最大の部分木を優先する経路を選び、各経路を平衡な補助木にする。
 
 使える関数一覧
-DynamicTreeSubtreeSum<T> st(N);       // 全頂点0で構築 O(N+1)
-DynamicTreeSubtreeSum<T> st(values);  // vector<T>の頂点値で構築 O(N+1)
-DynamicTreeSubtreeSum<T> st(g,values={}); // graph/Graphから構築 償却O(N+M log(N+2))
+DynamicTreeSubtreeSum<T> st(N);       // 全頂点0で構築 O(N)
+DynamicTreeSubtreeSum<T> st(values);  // vector<T>の頂点値で構築 O(N)
+DynamicTreeSubtreeSum<T> st(g,values={}); // graph/Graphから構築 O(N+M)
 st.size(), st.get(v);                 // 頂点数・頂点値 O(1)
 st.link(u,v), st.cut(u,v);            // bool: 辺追加・削除
 st.same(u,v);                        // bool: 連結判定

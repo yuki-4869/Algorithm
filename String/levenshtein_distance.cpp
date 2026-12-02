@@ -1,8 +1,18 @@
 namespace levenshtein_detail {
     inline std::size_t byte_distance(std::string_view a,std::string_view b){
+        constexpr std::size_t chunk=sizeof(std::uint64_t);
+        while(a.size()>=chunk&&b.size()>=chunk&&std::memcmp(a.data(),b.data(),chunk)==0){
+            a.remove_prefix(chunk);
+            b.remove_prefix(chunk);
+        }
         while(!a.empty()&&!b.empty()&&a.front()==b.front()){
             a.remove_prefix(1);
             b.remove_prefix(1);
+        }
+        while(a.size()>=chunk&&b.size()>=chunk&&
+              std::memcmp(a.data()+a.size()-chunk,b.data()+b.size()-chunk,chunk)==0){
+            a.remove_suffix(chunk);
+            b.remove_suffix(chunk);
         }
         while(!a.empty()&&!b.empty()&&a.back()==b.back()){
             a.remove_suffix(1);
@@ -48,11 +58,9 @@ namespace levenshtein_detail {
             for(std::size_t i=0;i<blocks;++i){
                 auto& [positive,negative]=state[i];
                 Word equal=matches[i],vertical=equal|negative;
-                Word term=equal&positive;
-                Word sum=term+positive;
-                Word with_carry=sum+carry;
-                carry=(sum<term)||(with_carry<sum);
-                Word horizontal=(with_carry^positive)|equal;
+                const __uint128_t sum=__uint128_t(equal&positive)+positive+carry;
+                carry=Word(sum>>width);
+                Word horizontal=(Word(sum)^positive)|equal;
                 gain=negative|~(horizontal|positive);
                 loss=positive&horizontal;
                 Word shifted_gain=(gain<<1)|gain_carry;
@@ -106,6 +114,7 @@ auto levenshtein_distance(const SeqA& a, const SeqB& b)
 挿入・削除・置換のコストは各1。空の列も渡せる。
 string・string_viewはバイト単位。共通の両端を省き、残った短い方を64ビットずつ処理する。
 その他の列は要素単位。長さN,Mに対し時間O(NM)、追加領域O(min(N,M))のDPを使う。
+文字列の共通部分は8バイトずつ照合し、ブロック間の加算の桁上がりは128ビットで計算する。
 
 使える関数一覧
 levenshtein_distance(a,b); // size_t: 2列の編集距離

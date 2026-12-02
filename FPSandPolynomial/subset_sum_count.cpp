@@ -3,25 +3,29 @@ inline vector<FPS::value_type> subset_sum_count(const vl& values,int limit){
     fps_detail::require(limit>=0&&limit<C::mod());
     vector<C> count(static_cast<size_t>(limit)+1);
     ll zeros=0;
+    int degree=0;
     for(ll x:values){
         if(x<0)std::abort();
         if(x==0)++zeros;
-        else if(x<=limit)count[x]+=C(1);
+        else if(x<=limit){
+            count[x]+=C(1);
+            degree+=static_cast<int>(min<ll>(x,limit-degree));
+        }
     }
-    const auto& tables=fps_detail::factorials(limit);
-    FPS inverse(static_cast<size_t>(limit)+1), logarithm(static_cast<size_t>(limit)+1);
-    for(int k=1;k<=limit;++k)inverse[k]=tables.fac[k-1]*tables.ifac[k];
-    for(int x=1;x<=limit;++x)if(count[x]!=C(0)){
-        const int terms=limit/x;
+    const auto& inverse=fps_detail::inverses(degree);
+    FPS logarithm(static_cast<size_t>(degree)+1);
+    for(int x=1;x<=degree;++x)if(count[x]!=C(0)){
+        const int terms=degree/x;
         for(int j=1;j<=terms;++j){
             const C term=count[x]*inverse[j];
             if(j&1)logarithm[x*j]+=term;
             else logarithm[x*j]-=term;
         }
     }
-    FPS result=logarithm.exp(static_cast<ll>(limit)+1);
+    FPS result=logarithm.exp(static_cast<ll>(degree)+1);
     const C factor=C(2).pow(zeros);
     for(auto& coefficient:result)coefficient*=factor;
+    result.resize(static_cast<size_t>(limit)+1);
     return result;
 }
 
@@ -31,10 +35,12 @@ fps.cppまたはfps_mod1000000007.cppを先に貼る。値は非負で、同じ�
 返り値のs番目は和sの部分集合数。空集合を含む。0の要素は選ぶ・選ばないの両方を数える。
 0<=limit<mod。使用するFPSのNTT長制限内で使う。codecfでは<atcoder/convolution>を有効にする。
 母関数Π(1+X^a)の対数を作り、FPSのexpで元に戻す。
+正でlimit以下の値の合計を上限に打ち切って指数を計算し、残る係数は0で返す。
 
 使える関数一覧
 subset_sum_count(a,limit); // vector<FPS::value_type>: 全ての和0..limitの個数
-Nは入力長、Lはlimit。時間O(N+L log(L+2)+M(L+1))、領域O(L+1)。
+Nは入力長、Lはlimit、DはLと対象の正の値の合計の小さい方。
+時間O(N+L+D log D+M(D))、領域O(L)。D<=1の指数計算はO(1)。
 
 基本の関数
 auto counts=subset_sum_count(vl{0,1,1,3},4);

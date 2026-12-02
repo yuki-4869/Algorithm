@@ -24,13 +24,13 @@ public:
 
     void pop_front() {
         if (empty()) std::abort();
-        if (left_.empty()) rebalance(true);
-        left_.pop_back();
+        if (left_.empty()) transfer_after_pop<true>();
+        else left_.pop_back();
     }
     void pop_back() {
         if (empty()) std::abort();
-        if (right_.empty()) rebalance(false);
-        right_.pop_back();
+        if (right_.empty()) transfer_after_pop<false>();
+        else right_.pop_back();
     }
 
     S all_prod() const {
@@ -43,17 +43,26 @@ private:
     struct Entry { S value, fold; };
     std::vector<Entry> left_, right_;
 
-    void rebalance(bool need_front) {
-        auto& source = need_front ? right_ : left_;
+    template<bool FromFront>
+    void transfer_after_pop() {
+        auto& source = FromFront ? right_ : left_;
+        auto& target = FromFront ? left_ : right_;
+        const auto n = source.size();
+        if (n == 1) { source.pop_back(); return; }
+        const std::size_t transferred = (n+1)/2;
+        target.reserve(transferred-1);
+        std::vector<Entry> remaining;
+        remaining.reserve(n-transferred);
         auto old = std::move(source);
-        source.clear();
-        const std::size_t n = old.size();
-        const std::size_t left_count = (n+static_cast<std::size_t>(need_front))/2;
-        auto take = [&](std::size_t i) -> S {
-            return std::move(old[need_front ? i : n-1-i].value);
-        };
-        for (std::size_t i = left_count; i > 0; --i) push_front(take(i-1));
-        for (std::size_t i = left_count; i < n; ++i) push_back(take(i));
+        source = std::move(remaining);
+        for (std::size_t i = transferred; i > 1; --i) {
+            if constexpr (FromFront) push_front(std::move(old[i-1].value));
+            else push_back(std::move(old[i-1].value));
+        }
+        for (std::size_t i = transferred; i < n; ++i) {
+            if constexpr (FromFront) push_back(std::move(old[i].value));
+            else push_front(std::move(old[i].value));
+        }
     }
 };
 
@@ -62,6 +71,7 @@ private:
 opは結合則、e()は単位元。可換性は不要。all_prodは先頭から末尾への順序で集約する。
 front/back/pop_front/pop_backは空で呼べない。参照は更新前に使い終える。
 計算量はSのコピー・ムーブとop/eをO(1)とした場合。領域は保持する最大要素数に比例。
+反対側から移し替える場合、削除する1要素を除いた残りの集約を作る。
 
 使える関数一覧
 SwagDeque<S,op,e> dq; // 空deque O(1)

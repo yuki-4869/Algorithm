@@ -3,17 +3,33 @@ vl static_range_inversions(const vector<T>& values,const vector<pair<int,int>>& 
     if(queries.empty())return {};
     if(values.size()>size_t(INT_MAX)||queries.size()>size_t(INT_MAX))std::abort();
     int n=values.size();
-    vector<T> sorted=values;
-    sort(sorted.begin(),sorted.end());
-    sorted.erase(unique(sorted.begin(),sorted.end()),sorted.end());
-    vector<int> ranks;
-    ranks.reserve(n);
-    for(const auto& x:values)ranks.push_back(lower_bound(sorted.begin(),sorted.end(),x)-sorted.begin());
+    vector<int> ranks(n);
+    size_t key_count=0;
+    if constexpr(std::integral<T>&&sizeof(T)<=sizeof(uint64_t)){
+        if(n>0){
+            const auto [lo,hi]=minmax_element(values.begin(),values.end());
+            const auto base=static_cast<uint64_t>(*lo);
+            const auto span=static_cast<uint64_t>(*hi)-base;
+            if(span<static_cast<uint64_t>(n)){
+                vector<int> index(span+1,-1);
+                for(T x:values)index[static_cast<uint64_t>(x)-base]=0;
+                for(auto& key:index)if(key==0)key=key_count++;
+                for(int i=0;i<n;++i)ranks[i]=index[static_cast<uint64_t>(values[i])-base];
+            }
+        }
+    }
+    if(n>0&&key_count==0){
+        vector<T> sorted=values;
+        sort(sorted.begin(),sorted.end());
+        sorted.erase(unique(sorted.begin(),sorted.end()),sorted.end());
+        key_count=sorted.size();
+        for(int i=0;i<n;++i)ranks[i]=lower_bound(sorted.begin(),sorted.end(),values[i])-sorted.begin();
+    }
 
     Mo mo(n);
     for(auto [l,r]:queries)mo.add_query(l,r);
     if(queries.size()<=16){
-        atcoder::fenwick_tree<int> frequency(sorted.size());
+        atcoder::fenwick_tree<int> frequency(key_count);
         vl answers(queries.size());
         int length=0;
         ll total=0;
@@ -37,32 +53,43 @@ vl static_range_inversions(const vector<T>& values,const vector<pair<int,int>>& 
     mo.build();
 
     struct Movement {
-        int l,r,id,sign;
+        int l,r,id;
+        unsigned next;
+        signed char sign;
         bool left;
     };
-    vector<vector<Movement>> by_prefix(size_t(n)+1);
+    constexpr unsigned none=UINT_MAX;
+    vector<unsigned> by_prefix(size_t(n)+1,none);
+    vector<Movement> movements;
+    movements.reserve(2*queries.size());
+    auto schedule=[&](int prefix,int l,int r,int id,int sign,bool left){
+        auto& head=by_prefix[prefix];
+        movements.push_back({l,r,id,head,static_cast<signed char>(sign),left});
+        head=static_cast<unsigned>(movements.size()-1);
+    };
     int l=0,r=0;
     for(int id:mo.order){
         auto [next_l,next_r]=queries[id];
-        if(next_l<l)by_prefix[r].push_back({next_l,l,id,1,true});
-        if(next_l>l)by_prefix[next_r].push_back({l,next_l,id,-1,true});
+        if(next_l<l)schedule(r,next_l,l,id,1,true);
+        if(next_l>l)schedule(next_r,l,next_l,id,-1,true);
         int fixed_l=min(l,next_l);
-        if(next_r>r)by_prefix[fixed_l].push_back({r,next_r,id,-1,false});
-        if(next_r<r)by_prefix[fixed_l].push_back({next_r,r,id,1,false});
+        if(next_r>r)schedule(fixed_l,r,next_r,id,-1,false);
+        if(next_r<r)schedule(fixed_l,next_r,r,id,1,false);
         l=next_l;
         r=next_r;
     }
 
-    int shift=std::bit_width(sorted.size())/2;
+    int shift=std::bit_width(key_count)/2;
     size_t bucket_size=size_t(1)<<shift;
-    vector<int> before_bucket((sorted.size()>>shift)+1,0);
-    vector<int> within_bucket(sorted.size()+1,0);
+    vector<int> before_bucket((key_count>>shift)+1,0);
+    vector<int> within_bucket(key_count+1,0);
     auto less_count=[&](int x){
         return before_bucket[x>>shift]+within_bucket[x];
     };
     vl prefix_less(size_t(n)+1),prefix_greater(size_t(n)+1),answers(queries.size());
     for(int t=0;;++t){
-        for(const auto& move:by_prefix[t]){
+        for(unsigned i=by_prefix[t];i!=none;i=movements[i].next){
+            const auto& move=movements[i];
             ll count=0;
             if(move.left){
                 for(int i=move.l;i<move.r;++i)count+=less_count(ranks[i]);
@@ -98,6 +125,7 @@ vl static_range_inversions(const vector<T>& values,const vector<pair<int,int>>& 
 添字は0始まり、区間は[l,r)。A[i]>A[j]を満たすl<=i<j<rの組を数える。同値は数えない。
 配列に更新はなく、すべてのクエリを一度に渡す。空区間は0。Tの比較と等値判定は整合させる。
 先にSearch/mo.cppを貼る。codecfでは<atcoder/fenwicktree>を追加する。配列長Nとクエリ数Qはintの範囲。σは異なる値の数。
+値の幅が配列長未満の整数列は直接参照で順位を作る。端点移動は1本の配列に格納する。
 
 使える関数一覧
 static_range_inversions(a,queries); // vl: 入力順の区間転倒数。時間O(N log(N+2)+Q log(Q+2)+N sqrt(σ+1)+N sqrt(Q+1)+Q)、領域O(N+Q)

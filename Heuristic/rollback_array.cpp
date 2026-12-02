@@ -13,15 +13,20 @@ public:
     Snapshot snapshot() const { return history_.size(); }
 
     void set(std::size_t index, T value) {
-        history_.emplace_back(index, values_[index]);
+        if constexpr (std::is_nothrow_move_constructible_v<T> && std::is_nothrow_move_assignable_v<T>) {
+            history_.emplace_back(index, std::move(values_[index]));
+        } else {
+            history_.emplace_back(index, values_[index]);
+        }
         values_[index] = std::move(value);
     }
 
     void rollback(Snapshot version) {
         if (version > history_.size()) std::abort();
         while (history_.size() > version) {
-            const auto& [index, value] = history_.back();
-            values_[index] = value;
+            auto& [index, value] = history_.back();
+            if constexpr (std::is_nothrow_move_assignable_v<T>) values_[index] = std::move(value);
+            else values_[index] = value;
             history_.pop_back();
         }
     }
@@ -40,7 +45,8 @@ private:
 - 参照URL https://github.com/yuki-4869/Algorithm/blob/main/Heuristic/rollback_array.cpp
 - 添字は0-indexedで [0,size())。同じ値を代入しても履歴1件を積む。
 - snapshotは現在の履歴上にある間だけ有効。rollbackで捨てた先のsnapshotを再利用しない。
-- clear_history後は既存のsnapshotを全て破棄する。Tにはコピーが軽い値型を使う。
+- clear_history後は既存のsnapshotを全て破棄する。
+- 履歴に積む際は例外を投げないムーブ構築・代入が使える型ならムーブする。復元もムーブ代入が例外を投げなければ値を移す。
 
 使える関数一覧
 ahc::RollbackArray<T> a(n,initial=T{})   同じ値で初期化              O(N)

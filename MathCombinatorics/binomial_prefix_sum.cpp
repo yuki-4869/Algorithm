@@ -1,11 +1,19 @@
 mint binom_prefix_sum(ll n,ll k){
     if(n<0||k<0)return 0;
-    if(k>=n)return mint(2).pow(n);
+    if(k>=n)return n<ll(pow2.size())?pow2[n]:mint(2).pow(n);
     ensure_factorial(n);
     const bool complement=k>=n-k;
     const ll terms=complement?n-k:k+1;
-    mint sum=0;
-    for(ll i=0;i<terms;++i)sum+=finv[i]*finv[n-i];
+    const auto modulus=static_cast<uint64_t>(mint::mod());
+    const ll batch=std::bit_floor(UINT64_MAX/(modulus*(modulus-1)));
+    uint64_t raw_sum=0;
+    ll i=0;
+    for(;terms-i>=batch;i+=batch){
+        for(ll j=0;j<batch;++j)raw_sum+=uint64_t(finv[i+j].val())*finv[n-i-j].val();
+        raw_sum%=modulus;
+    }
+    for(;i<terms;++i)raw_sum+=uint64_t(finv[i].val())*finv[n-i].val();
+    mint sum=mint::raw(static_cast<int>(raw_sum%modulus));
     sum*=fac[n];
     return complement?pow2[n]-sum:sum;
 }
@@ -68,9 +76,10 @@ F(N,K)=Σ_{i=0}^K C(N,i)。N>=0。mint、nCr、ensure_factorial、fac、finv、p
 最大Nまでfactorialで先に前計算すれば、各1段の遷移O(1)、shiftはO(|dn|)。
 dn>=0なら0<=dk<=dn、dn<0ならdn<=dk<=0。遷移後もN>=0。
 down系はN>=1でのみ使用する。K<0の累積和は0、K>NはNまでの和。
+和の各積は64ビット整数にまとめて加え、積の個数に上限を設けて剰余を取る。
 
 使える関数一覧
-binom_prefix_sum(N,K);       // mint: 0<=K<Nなら前計算後O(min(K+1,N-K))。K<0はO(1)、K>=NはO(log(N+2))
+binom_prefix_sum(N,K);       // mint: 0<=K<Nなら前計算後O(min(K+1,N-K))。K<0はO(1)、K>=Nは前計算済みならO(1)、それ以外はO(log N)
 BinomPrefixState state(N,K); // 同じ累積和で初期化
 state.value();              // mint: 現在値 O(1)
 state.down_keep();          // void: (N,K)->(N-1,K) O(1)

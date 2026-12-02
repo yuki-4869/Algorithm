@@ -79,9 +79,17 @@ FPSVector berlekamp_massey(const FPSVector& sequence){
     FPSVector current={1},previous={1};
     ll order=0,gap=1;
     FPSMint last_inverse=1;
+    const auto modulus=static_cast<uint64_t>(FPSMint::mod());
+    const ll batch=std::bit_floor(UINT64_MAX/(modulus*(modulus-1)));
     for(ll n=0;n<(ll)sequence.size();n++){
-        FPSMint discrepancy=sequence[n];
-        for(ll i=1;i<=order;i++)discrepancy+=current[i]*sequence[n-i];
+        uint64_t sum=sequence[n].val();
+        ll i=1;
+        for(;order-i+1>=batch;i+=batch){
+            for(ll j=0;j<batch;++j)sum+=uint64_t(current[i+j].val())*sequence[n-i-j].val();
+            sum%=modulus;
+        }
+        for(;i<=order;++i)sum+=uint64_t(current[i].val())*sequence[n-i].val();
+        const FPSMint discrepancy=FPSMint::raw(static_cast<int>(sum%modulus));
         if(discrepancy==FPSMint(0)){gap++;continue;}
         const bool grows=2*order<=n;
         FPSVector saved;
@@ -107,6 +115,7 @@ aは第0..k-1項。a,cが両方空なら全0列として0を返す。
 berlekamp_masseyは既知の有限列に一致する最短漸化式の係数を返す。未知の続きへの成立は保証しない。
 空列・全0列の推定結果は空。各畳み込みのNTT長は選んだFPSの制限内であること。
 無効な引数はNDEBUG時も標準エラーを出さず停止する。
+Berlekamp–Masseyでは不一致量の積和を64ビット整数でまとめてから剰余を取る。
 
 使える関数一覧
 FPSMint   bostan_mori(P,Q,n)       有理式の第n係数 / O(M(K)log n)、初回多項式除算は別途
