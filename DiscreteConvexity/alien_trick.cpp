@@ -2,12 +2,12 @@ namespace alien_trick_detail {
 template<bool Maximize,class Solve>
 LL exact_count(ll k,ll low,ll high,Solve&& solve){
     if(k<0||low>high)std::abort();
-    auto evaluate=[&](ll penalty)->pair<LL,ll>{
+    auto evaluate=[&](ll penalty)->pair<LL,ll> {
         auto [cost,count]=solve(penalty);
         if(count<0)std::abort();
         return {cost,count};
     };
-    auto recover=[k](LL value,ll penalty)->LL{
+    auto recover=[k](LL value,ll penalty)->LL {
         if constexpr(Maximize)return value+LL(penalty)*k;
         else return value-LL(penalty)*k;
     };
