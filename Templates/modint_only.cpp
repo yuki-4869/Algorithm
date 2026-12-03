@@ -54,7 +54,7 @@ template<class T=ll> tuple<vector<T>,vector<T>,vector<T>> cin_xyz(ll n){vector<T
 template<class T=ll> vector<vector<T>> Cin_vl(ll n,ll k){vector<vector<T>> ret(k,vector<T>(n)); rep(i,n) rep(j,k) cin>>ret[j][i]; return ret;}
 template<class T=ll> vector<pair<T,T>> cin_pairs(ll n){vector<pair<T,T>> ret(n); rep(i,n) cin>>ret[i].first>>ret[i].second; return ret;}
 template<class T=ll> vector<tuple<T,T,T>> cin_tuples(ll n){vector<tuple<T,T,T>> ret(n); rep(i,n){T a,b,c; cin>>a>>b>>c; ret[i]={a,b,c};} return ret;}
-
+ostream& operator<<(ostream& os,LL x);
 template<class T> void cout_vl(const vector<T>& a,char sep=' ',char end='\n'){rep(i,sz(a)){if(i) cout<<sep; cout<<a[i];} cout<<end;}
 template<class T> void cout_ver(const vector<T>& a){for(const auto& value:a) cout<<value<<'\n';}
 template<class T> void Cout_vl(const vector<T>& a,const vector<T>& b){rep(i,sz(a)) cout<<a[i]<<" "<<b[i]<<'\n';}
@@ -111,6 +111,21 @@ void ensure_factorial(ll N){if((ll)fac.size()>N) return; factorial(N);}
 mint nCr(ll N,ll r){if(N<0||r<0||N<r) return 0; ensure_factorial(N); return fac[N]*finv[r]*finv[N-r];}
 mint nPr(ll N,ll r){if(N<0||r<0||N<r) return 0; ensure_factorial(N); return fac[N]*finv[N-r];}
 
+ostream& operator<<(ostream& os,LL x){
+    const bool negative=x<0;
+    __uint128_t magnitude=static_cast<__uint128_t>(x);
+    if(negative)magnitude=-magnitude;
+    char digits[40];
+    char* const end=digits+sizeof(digits);
+    char* first=end;
+    do{
+        *--first=char('0'+magnitude%10);
+        magnitude/=10;
+    }while(magnitude!=0);
+    if(negative)*--first='-';
+    return os<<string_view(first,size_t(end-first));
+}
+
 void solve();
 signed main(){
     ios::sync_with_stdio(false); cin.tie(nullptr);
@@ -131,6 +146,7 @@ dijkstraの正確な距離はinf未満。N=g.size()、M=登録辺数、K=始点�
 前提違反を検出するチェックはメッセージなしで停止する。
 Pow2はvl型、2^0〜2^60の61項の前計算済み定数配列。
 ll/LL/mintなどの型別名と、graph/Graph、各マクロを定義する。
+LLの全範囲をcoutやpで十進出力できる。
 ACLのsegtree/lazy_segtreeを使う場合は対応ヘッダーを追加する。
 
 使える関数一覧
@@ -147,6 +163,7 @@ cin_vvl<T>(h,w);                         // vector<vector<T>>: 入力 O(hw)
 cin_xy<T>(n), cin_xyz<T>(n);               // pair/tuple<vector<T>,...>: 列ごと入力 O(n)
 Cin_vl<T>(n,k);                           // vector<vector<T>>: n行k列を列ごと保持 O(nk)
 cin_pairs<T>(n), cin_tuples<T>(n);         // pair/tuple列入力 O(n)
+os << x;                                 // ostream&: mintの値 O(1)、LLは十進桁数に比例
 cout_vl(v,sep=' ',end='\n');               // void: 列出力 O(N)
 Cout_vl(a,b), cout_vvl(a);                 // void: 2列/多次元列出力 O(要素数)
 Swap(v,h,w);                             // void: 行列転置しh,wも交換 O(hw)
@@ -189,6 +206,7 @@ auto sum = vec_sum(A);                        // 7
 auto compressed = compress(A);               // {1,0,1}
 factorial(10);
 auto combinations = nCr(5,2);                // 10
+p(LL(1)<<64);                             // 18446744073709551616
 graph g={{1},{2},{},{}};
 assert((dijkstra(g,0)==vl{0,1,2,inf}));
 assert((dijkstra(g,vl{0,2})==vl{0,1,0,inf}));

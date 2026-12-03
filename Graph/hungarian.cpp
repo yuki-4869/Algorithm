@@ -65,7 +65,7 @@ N行M列の完全な費用行列。0<=N<=M<=INT_MAX。空の行列は費用0・�
 入力行列は変更しない。全組が選択可能であり、特別な値による禁止辺の指定は扱わない。
 行数が列数を超える・行の長さが揃わない・寸法超過はNDEBUGでもメッセージなしで停止。
 最適解が複数ある場合、どれを返すかは保証しない。辞書順最小の割当ではない。
-LLの値は通常のcoutへ直接渡せない。必要に応じて128bit整数用の出力処理を用意する。
+基本テンプレートではcout<<result.costやp(result.cost)で費用合計を十進出力できる。
 基本テンプレートのll,LL,vl,vvlを使用し、追加includeやACLへの依存はない。
 
 使える関数一覧
@@ -78,6 +78,7 @@ vvl cost={{4,1,3},{2,0,5}};
 auto result=hungarian(cost);
 auto assignment=result.column;  // {1,0}
 LL minimum=result.cost;          // 3
+p(minimum);
 vvl negative={{-5,2},{4,-3}};
 auto best=hungarian(negative);   // 費用-8、割当{0,1}
 auto empty=hungarian(vvl{});     // 費用0、割当{}

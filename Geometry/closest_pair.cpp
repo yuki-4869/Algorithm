@@ -72,7 +72,8 @@ ll,LL=__int128,pllは基本テンプレートの型エイリアス。追加inclu
 N<2ではindices={-1,-1},squared_distance=0。添字が有効かを先に確認する。
 最適解が複数あれば1組を返す。添字対の辞書順最小性は保証しない。
 距離は平方根を取らず正確な二乗値を返す。最大8*10^36でLLに収まるが、llに収まるとは限らない。
-LLは通常のcoutへ直接出力できない。実距離の近似はsqrtl((long double)result.squared_distance)で求める。
+基本テンプレートではp(result.squared_distance)で二乗距離を十進出力できる。
+実距離の近似はsqrtl((long double)result.squared_distance)で求める。
 浮動小数点・動的な点の追加削除・全最適対の列挙には非対応。再帰の深さはO(log N)。
 
 使える関数一覧
@@ -92,4 +93,5 @@ assert((missing.indices==pll{-1,-1}));
 const ll B=1000000000000000000LL;
 auto wide=closest_pair(vector<pll>{{-B,-B},{B,B}});
 assert(wide.squared_distance==LL(8)*B*B);
+p(wide.squared_distance);
 */

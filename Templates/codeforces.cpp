@@ -66,7 +66,7 @@ template<class T=ll> tuple<vector<T>,vector<T>,vector<T>> cin_xyz(ll n){vector<T
 template<class T=ll> vector<vector<T>> Cin_vl(ll n,ll k){vector<vector<T>> ret(k,vector<T>(n)); rep(i,n) rep(j,k) cin>>ret[j][i]; return ret;} // n行k列入力を列ごと保持、型省略時ll
 template<class T=ll> vector<pair<T,T>> cin_pairs(ll n){vector<pair<T,T>> ret(n); rep(i,n) cin>>ret[i].first>>ret[i].second; return ret;} // pair列入力、型省略時ll
 template<class T=ll> vector<tuple<T,T,T>> cin_tuples(ll n){vector<tuple<T,T,T>> ret(n); rep(i,n){T a,b,c; cin>>a>>b>>c; ret[i]={a,b,c};} return ret;} // 3要素tuple列入力、型省略時ll
-
+ostream& operator<<(ostream& os,LL x);
 template<class T> void cout_vl(const vector<T>& a,char sep=' ',char end='\n'){rep(i,sz(a)){if(i) cout<<sep; cout<<a[i];} cout<<end;} // vector出力
 template<class T> void cout_ver(const vector<T>& a){for(const auto& value:a) cout<<value<<'\n';}
 template<class T> void Cout_vl(const vector<T>& a,const vector<T>& b){rep(i,sz(a)) cout<<a[i]<<" "<<b[i]<<'\n';} // 2vector縦出力
@@ -122,6 +122,21 @@ void factorial(ll N=1000000LL){ll M=N+100; fac.assign(M+1,1); finv.assign(M+1,1)
 void ensure_factorial(ll N){if((ll)fac.size()>N) return; factorial(N);} // 階乗表の不足分確保
 mint nCr(ll N,ll r){if(N<0||r<0||N<r) return 0; ensure_factorial(N); return fac[N]*finv[r]*finv[N-r];} // 二項係数
 mint nPr(ll N,ll r){if(N<0||r<0||N<r) return 0; ensure_factorial(N); return fac[N]*finv[N-r];} // 順列数
+
+ostream& operator<<(ostream& os,LL x){
+    const bool negative=x<0;
+    __uint128_t magnitude=static_cast<__uint128_t>(x);
+    if(negative)magnitude=-magnitude;
+    char digits[40];
+    char* const end=digits+sizeof(digits);
+    char* first=end;
+    do{
+        *--first=char('0'+magnitude%10);
+        magnitude/=10;
+    }while(magnitude!=0);
+    if(negative)*--first='-';
+    return os<<string_view(first,size_t(end-first));
+}
 
 // python /home/yuki4869/expander.py    .cpp
 

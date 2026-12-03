@@ -85,7 +85,7 @@ LL=__int128は基本テンプレートの型。追加include・他のライブ�
 実数全体で有限、下に有界な凸区分線形関数を管理。折れ点・傾きは整数。
 初期状態はf(x)=c。任意の関数を配列等から直接構築するAPIはない。
 座標・値・オフセット・保存座標を含む全中間演算を符号付き128bitに収める。
-LLの直接出力は基本テンプレートにない。llに収まると確認できる結果だけ(ll)で変換する。
+基本テンプレートではp(st.min_value())やcout<<st.eval(x)でLLを十進出力できる。
 argminの両端は閉区間。左のnulloptは-∞、右のnulloptは+∞。両方nulloptなら定数関数。
 shift(a)はf(x-a)、shift(a,b)はmin_{x-b<=y<=x-a}f(y)。a<=bが必要。
 prefix_minはmin_{y<=x}f(y)、suffix_minはmin_{y>=x}f(y)。元の関数を置き換える。
@@ -124,6 +124,7 @@ auto interval=st.argmin();
 assert(interval.first && interval.second && *interval.first==-1 && *interval.second==8);
 st.add_abs(10);
 assert(st.min_value()==6);
+p(st.min_value());             // 6
 SlopeTrick cost(7);cost.add_abs(0);
 st.merge(cost);
 assert(cost.size()==0 && cost.min_value()==0);
