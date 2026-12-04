@@ -79,7 +79,7 @@ borderは凸多角形を時計回りまたは反時計回りに一周する境�
 ConvexPolygonLocation polygon(border); // vpを受け取り構築 O(N)時間・O(N)領域
 polygon.locate(point);                 // Location: Inside（内部）/ Boundary（境界）/ Outside（外部）、O(log(N+2))時間
 
-基本の関数・使用例
+基本の関数
 ConvexPolygonLocation polygon({{0,0},{2,0},{4,0},{4,4},{0,4},{0,0}});
 using Location=ConvexPolygonLocation::Location;
 assert(polygon.locate({2,2})==Location::Inside);
