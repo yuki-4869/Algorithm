@@ -22,7 +22,7 @@ vector<int> prefix_substring_lcs(std::string_view a,std::string_view b,
         for(int j=0;j<m;++j)if(a[row-1]==b[j]||left>top[j])std::swap(left,top[j]);
         if(first[row]==-1)continue;
         ll total_width=0;
-        for(int id=first[row];id!=-1;id=next[id])total_width+=queries[id].right-queries[id].left;
+        for(int id=first[row];id!=-1&&total_width<=m;id=next[id])total_width+=queries[id].right-queries[id].left;
         if(total_width<=m){
             for(int id=first[row];id!=-1;id=next[id]){
                 const auto [prefix,l,r]=queries[id];
