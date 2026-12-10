@@ -3,16 +3,17 @@ struct PrefixSubstringLCSQuery { int prefix,left,right; };
 vector<int> prefix_substring_lcs(std::string_view a,std::string_view b,
     const vector<PrefixSubstringLCSQuery>& queries){
     if(a.size()>=size_t(INT_MAX)||b.size()>=size_t(INT_MAX)||queries.size()>=size_t(INT_MAX))std::abort();
-    const int n=a.size(),m=b.size(),q=queries.size();
+    const int n=a.size(),q=queries.size();
     vector<int> first(n+1,-1),next(q),answer(q);
-    int last_row=0;
+    int last_row=0,m=0;
     for(int i=0;i<q;++i){
         auto [prefix,left,right]=queries[i];
-        if(prefix<0||prefix>n||left<0||left>right||right>m)std::abort();
+        if(prefix<0||prefix>n||left<0||left>right||right>static_cast<int>(b.size()))std::abort();
         if(!prefix||left==right)continue;
         next[i]=first[prefix];
         first[prefix]=i;
         last_row=max(last_row,prefix);
+        m=max(m,right);
     }
     vector<int> top(m),position(m),bit(m+1),bucket(m,-1);
     std::iota(top.begin(),top.end(),0);
@@ -20,6 +21,15 @@ vector<int> prefix_substring_lcs(std::string_view a,std::string_view b,
         int left=-row;
         for(int j=0;j<m;++j)if(a[row-1]==b[j]||left>top[j])std::swap(left,top[j]);
         if(first[row]==-1)continue;
+        ll total_width=0;
+        for(int id=first[row];id!=-1;id=next[id])total_width+=queries[id].right-queries[id].left;
+        if(total_width<=m){
+            for(int id=first[row];id!=-1;id=next[id]){
+                const auto [prefix,l,r]=queries[id];
+                answer[id]=std::count_if(top.begin()+l,top.begin()+r,[l](int x){return x<l;});
+            }
+            continue;
+        }
         std::fill(position.begin(),position.end(),-1);
         std::fill(bit.begin(),bit.end(),0);
         for(int j=0;j<m;++j)if(top[j]>=0)position[top[j]]=j;
@@ -46,6 +56,12 @@ vector<int> prefix_substring_lcs(std::string_view a,std::string_view b,
 string longest_common_subsequence(std::string_view a,std::string_view b){
     if(a.size()>=size_t(INT_MAX)||b.size()>=size_t(INT_MAX))std::abort();
     if(a.empty()||b.empty())return {};
+    size_t suffix=0;
+    while(suffix<a.size()&&suffix<b.size()&&a[a.size()-1-suffix]==b[b.size()-1-suffix])++suffix;
+    const auto common=a.substr(a.size()-suffix);
+    a.remove_suffix(suffix);
+    b.remove_suffix(suffix);
+    if(a.empty()||b.empty())return string(common);
     const int n=a.size(),m=b.size();
     const size_t words=(size_t(m)+63)/64;
     vector<uint64_t> traceback(size_t(n)*words);
@@ -67,7 +83,7 @@ string longest_common_subsequence(std::string_view a,std::string_view b){
         }
     }
     string result;
-    result.reserve(dp.back());
+    result.reserve(dp.back()+suffix);
     int i=n,j=m;
     while(i&&j){
         if(a[i-1]==b[j-1]){result.push_back(a[i-1]);--i;--j;}
@@ -75,6 +91,7 @@ string longest_common_subsequence(std::string_view a,std::string_view b){
         else --j;
     }
     std::reverse(result.begin(),result.end());
+    result.append(common);
     return result;
 }
 
@@ -89,8 +106,8 @@ LCSの復元ではDPの1行と戻り方向のビット列を保持する。ど�
 PrefixSubstringLCSQuery{prefix,left,right}; // 1クエリの指定
 prefix_substring_lcs(a,b,queries);           // vector<int>: 各LCS長
 longest_common_subsequence(a,b);            // string: LCS自体を1つ O(NM)時間、O(M+N ceil(M/64))領域
-N=|a|, M=|b|, Q=クエリ数、R=クエリに現れる正のprefixの種類数。
-長さの一括処理は時間O(N+M+NM+(RM+Q)log(M+2))、領域O(N+M+Q+1)。
+N=|a|, M=|b|, Q=クエリ数。有効なクエリの最大prefixをP、最大rightをB、prefixの種類数をRとする。
+長さの一括処理は時間O(N+Q+PB+(RB+Q)log(B+2))、領域O(N+B+Q+1)。
 
 基本の関数
 auto lengths=prefix_substring_lcs("abc","bacb",{{3,0,3},{2,1,4},{0,0,4}});

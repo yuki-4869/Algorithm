@@ -2,7 +2,7 @@ vmi geometric_multipoint_evaluation(const FPS& polynomial,mint first,mint ratio,
     if(count<0||polynomial.size()>size_t(INT_MAX))std::abort();
     if(!count)return {};
     if(polynomial.empty())return vmi(count);
-    if(first==mint(0))return vmi(count,polynomial[0]);
+    if(polynomial.size()==1||first==mint(0))return vmi(count,polynomial[0]);
     const int n=polynomial.size();
     if(ratio==mint(0)||ratio==mint(1)||count==1){
         mint value=0;
@@ -10,6 +10,15 @@ vmi geometric_multipoint_evaluation(const FPS& polynomial,mint first,mint ratio,
         if(ratio==mint(1)||count==1)return vmi(count,value);
         vmi result(count,polynomial[0]);
         result[0]=value;
+        return result;
+    }
+    if(count<=4){
+        vmi result(count);
+        mint x=first;
+        for(auto& value:result){
+            for(auto it=polynomial.rbegin();it!=polynomial.rend();++it)value=value*x+*it;
+            x*=ratio;
+        }
         return result;
     }
     const mint inverse=ratio.inv();
@@ -63,12 +72,15 @@ optional<FPS> geometric_polynomial_interpolation(const vmi& values,mint first,mi
         if(n!=2)return std::nullopt;
         return FPS{values[1],(values[0]-values[1])/first};
     }
+    if(ratio==mint(1)||(ratio==mint(-1)&&n>2))return std::nullopt;
     vmi powers(n+1,1),prefix(n,1),inverse_prefix(n);
     for(int i=1;i<=n;++i){
         powers[i]=powers[i-1]*ratio;
-        if(i<n)prefix[i]=prefix[i-1]*(mint(1)-powers[i]);
+        if(i<n){
+            if(powers[i]==mint(1))return std::nullopt;
+            prefix[i]=prefix[i-1]*(mint(1)-powers[i]);
+        }
     }
-    if(prefix.back()==mint(0))return std::nullopt;
     inverse_prefix.back()=prefix.back().inv();
     for(int i=n-1;i>0;--i)inverse_prefix[i-1]=inverse_prefix[i]*(mint(1)-powers[i]);
 
@@ -99,7 +111,7 @@ fps.cppを先に貼る。法は998244353、係数は次数の昇順。
 点列はfirst*ratio^i (i=0,1,...)。ratio=0でもi=0の点はfirst。
 評価は点の重複可。補間で点が重複する場合はnullopt。空の補間は空多項式。
 NTTを使う場合に必要な長さは、評価ではD+K-1、補間では2K-1が2^23以下。
-評価に必要な係数だけに折り返しの影響が出ない巡回畳み込みを使う。ratio=1やK=1はHorner法。
+評価に必要な係数だけに折り返しの影響が出ない巡回畳み込みを使う。ratio=1や1<=K<=4はHorner法を利用できる。
 
 使える関数一覧
 geometric_multipoint_evaluation(f,first,ratio,K); // vmi: fをK点で評価 O((D+K)log(D+K))

@@ -39,6 +39,19 @@ class BinomialMod {
             return {value,valuation};
         }
         ll binomial(ll n,ll k)const{
+            if(prime==mod){
+                uint64_t result=1;
+                while(k){
+                    const auto [next_n,nd]=prime_division.divmod(n);
+                    const auto [next_k,kd]=prime_division.divmod(k);
+                    if(kd>nd)return 0;
+                    result=mod_division.mod(result*unit[nd]);
+                    result=mod_division.mod(result*inverse_unit[kd]);
+                    result=mod_division.mod(result*inverse_unit[nd-kd]);
+                    n=next_n;k=next_k;
+                }
+                return result;
+            }
             auto [a,va]=factorial(n,false);
             const auto [b,vb]=factorial(k,true);
             const auto [c,vc]=factorial(n-k,true);
@@ -77,7 +90,7 @@ public:
 細かい注意点
 extended_euclid.cppを先に貼る。法Mは正のint。合成数・M=1にも対応。
 nは非負のlong long。k<0またはk>nでは0。modintの現在の法は変更しない。
-法の各素数冪について、素因数の個数とその素因数を除いた階乗を別々に計算し、中国剰余定理で合成する。
+指数1の素因数にはLucasの定理を、他の素数冪には素因数を除いた階乗を使い、中国剰余定理で合成する。
 前計算にO(M)領域を使うため、Mが小さく照会回数が多い場合に向く。
 素因数と素数冪ごとの逆数を前計算し、comb内の商と剰余を求める。
 

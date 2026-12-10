@@ -69,9 +69,8 @@ class SortableSegmentTree{
         const auto& node=nodes_[block.root];
         return block.descending?node.backward:node.forward;
     }
-    typename std::map<int,Block>::iterator boundary(int pos){
-        if(pos==n_)return blocks_.end();
-        auto first=std::prev(blocks_.upper_bound(pos));
+    using Iterator=typename std::map<int,Block>::iterator;
+    Iterator split_block(Iterator first,int pos){
         const int k=pos-first->first;
         if(k==0)return first;
         auto& block=first->second;
@@ -83,6 +82,10 @@ class SortableSegmentTree{
         products_.set(first->first,product(block));
         products_.set(pos,product(it->second));
         return it;
+    }
+    Iterator boundary(int pos){
+        if(pos==n_)return blocks_.end();
+        return split_block(std::prev(blocks_.upper_bound(pos)),pos);
     }
     void check(int l,int r)const{if(l<0||l>r||r>n_)std::abort();}
 
@@ -132,7 +135,9 @@ public:
     void sort(int l,int r,bool descending=false){
         check(l,r);
         if(r-l<=1)return;
-        auto first=boundary(l),last=boundary(r);
+        const auto block=std::prev(blocks_.upper_bound(l));
+        if(block->second.descending==descending&&r-block->first<=nodes_[block->second.root].size)return;
+        auto first=split_block(block,l),last=boundary(r);
         for(auto it=std::next(first);it!=last;){
             first->second.root=unite(first->second.root,it->second.root);
             products_.set(it->first,e());

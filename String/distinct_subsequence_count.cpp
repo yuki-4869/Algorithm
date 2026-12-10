@@ -23,7 +23,22 @@ vector<Count> distinct_subsequence_prefix_counts(const Sequence& a,size_t gap=1)
 
 template<class Count=mint,class Sequence>
 Count distinct_subsequence_count(const Sequence& a,size_t gap=1){
-    return distinct_subsequence_prefix_counts<Count>(a,gap).back();
+    if(gap!=1)return distinct_subsequence_prefix_counts<Count>(a,gap).back();
+    Count total(1);
+    const auto update=[&](Count& previous){
+        const Count before=total;
+        total=total+before-previous;
+        previous=before;
+    };
+    using Key=typename Sequence::value_type;
+    if constexpr(std::is_integral_v<Key>&&sizeof(Key)==1){
+        std::array<Count,1u<<CHAR_BIT> last{};
+        for(size_t i=0;i<a.size();++i)update(last[static_cast<unsigned char>(a[i])]);
+    }else{
+        std::unordered_map<Key,Count> last;
+        for(size_t i=0;i<a.size();++i)update(last.try_emplace(a[i],Count{}).first->second);
+    }
+    return total-Count(1);
 }
 
 /*
@@ -37,7 +52,7 @@ Countは加減算と0,1の生成が可能な型。既定はmint。整数型の�
 使える関数一覧
 distinct_subsequence_prefix_counts<Count>(a,gap=1); // vector<Count>: 各接頭辞長の個数
 distinct_subsequence_count<Count>(a,gap=1);         // Count: 列全体での個数
-いずれも期待O(N)時間、追加領域O(N)。
+いずれも期待O(N)時間。gap=1の全体照会はバイト列で追加領域O(1)、一般の列でO(種類数)。他はO(N)。
 
 基本の関数
 string s="aba";

@@ -13,34 +13,36 @@ public:
         if(g.size()>static_cast<size_t>(INT_MAX))std::abort();
         const ll n=static_cast<ll>(g.size());
         if(source<0||source>=n)std::abort();
-        vl active;
         size_t edge_count=0;
         for(ll u=0;u<n;++u){
             if(g[u].size()>static_cast<size_t>(INT_MAX)-edge_count)std::abort();
             edge_count+=g[u].size();
-            if(!g[u].empty())active.push_back(u);
             for(const auto& edge:g[u])if(edge.first<0||edge.first>=n)std::abort();
         }
         distances_.assign(n,unvisited_);
         negative_.assign(n,false);
         parent_.assign(n,-1);
         distances_[source]=0;
-        for(ll pass=1;pass<n;++pass){
-            bool changed=false;
+        vl active={source},next_active;
+        vector<char> queued(n);
+        for(ll pass=1;pass<n&&!active.empty();++pass){
+            next_active.clear();
             for(ll u:active){
-                if(distances_[u]==unvisited_)continue;
                 for(auto [v,weight]:g[u]){
                     const LL next=distances_[u]+weight;
                     if(next>=distances_[v])continue;
                     distances_[v]=next;
-                    changed=true;
+                    if(!queued[v]){
+                        queued[v]=true;
+                        next_active.push_back(v);
+                    }
                 }
             }
-            if(!changed)break;
+            for(ll v:next_active)queued[v]=false;
+            active.swap(next_active);
         }
         vl queue;
         for(ll u:active){
-            if(distances_[u]==unvisited_)continue;
             for(auto [v,weight]:g[u]){
                 if(negative_[v]||distances_[u]+weight>=distances_[v])continue;
                 negative_[v]=true;

@@ -7,14 +7,16 @@ class PointAddRectangleSum {
     vector<vector<W>> bit_;
 
     static bool equal(const X& a,const X& b){return !(a<b)&&!(b<a);}
-    W prefix(const X& x,const X& y)const{
-        const size_t k=lower_bound(xs_.begin(),xs_.end(),x)-xs_.begin();
-        W total{};
-        for(size_t i=k;i>0;i&=i-1){
-            const auto& ys=ys_[i];
-            for(size_t j=lower_bound(ys.begin(),ys.end(),y)-ys.begin();j>0;j&=j-1)total+=bit_[i][j];
+    W strip(size_t i,const X& yl,const X& yr)const{
+        const auto& ys=ys_[i];
+        size_t l=lower_bound(ys.begin(),ys.end(),yl)-ys.begin();
+        size_t r=lower_bound(ys.begin()+l,ys.end(),yr)-ys.begin();
+        W upper{},lower{};
+        while(l!=r){
+            if(r>l){upper+=bit_[i][r];r&=r-1;}
+            else{lower+=bit_[i][l];l&=l-1;}
         }
-        return total;
+        return upper-lower;
     }
 public:
     explicit PointAddRectangleSum(const vector<pair<X,X>>& points){
@@ -62,7 +64,14 @@ public:
     }
     W sum(const X& xl,const X& yl,const X& xr,const X& yr)const{
         if(xr<xl||yr<yl)std::abort();
-        return prefix(xr,yr)-prefix(xl,yr)-prefix(xr,yl)+prefix(xl,yl);
+        size_t l=lower_bound(xs_.begin(),xs_.end(),xl)-xs_.begin();
+        size_t r=lower_bound(xs_.begin()+l,xs_.end(),xr)-xs_.begin();
+        W upper{},lower{};
+        while(l!=r){
+            if(r>l){upper+=strip(r,yl,yr);r&=r-1;}
+            else{lower+=strip(l,yl,yr);l&=l-1;}
+        }
+        return upper-lower;
     }
 };
 

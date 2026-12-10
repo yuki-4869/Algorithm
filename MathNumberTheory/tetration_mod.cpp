@@ -18,12 +18,13 @@ namespace tetration_mod_detail {
     U solve(U base,U height,U mod){
         if(mod==1)return 0;
         if(height==0)return 1;
-        if(height==1)return base%mod;
+        const U residue=base%mod;
+        if(height==1||residue<=1)return residue;
+        if(height==2)return PollardRho::mod_pow(residue,base,mod);
         U phi=mod;
         if(std::has_single_bit(mod))phi>>=1;
         else for(const auto& [prime,count]:PollardRho::factorize_count(mod))phi-=phi/prime;
         const U e=solve(base,height-1,phi);
-        const U residue=base%mod;
         if(std::gcd(residue,mod)==1||capped(base,height-1,phi)<phi)
             return PollardRho::mod_pow(residue,e,mod);
         if(e<=UINT64_MAX-phi)return PollardRho::mod_pow(residue,e+phi,mod);

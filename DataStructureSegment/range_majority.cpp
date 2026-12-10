@@ -61,7 +61,8 @@ public:
         std::mt19937_64 rng(static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
         for(int i=0;i<n_;++i){
             nodes_[i].priority=rng();
-            insert(i,roots_.try_emplace(values_[i],-1).first->second);
+            auto& root=roots_.try_emplace(values_[i],-1).first->second;
+            root=join(root,i);
             votes_[base_+i]={values_[i],1};
         }
         for(int i=base_-1;i>0;--i)votes_[i]=combine(votes_[2*i],votes_[2*i+1]);

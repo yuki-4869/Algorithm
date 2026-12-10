@@ -54,6 +54,7 @@ vector<Field> characteristic_polynomial(vector<vector<Field>> a){
         for(int i=j-1;i>=0;--i){
             subdiagonal*=a[i+1][i];
             if(subdiagonal==Field(0))break;
+            if(a[i][j]==Field(0))continue;
             Field weight=a[i][j]*subdiagonal;
             for(int k=0;k<=i;++k)next[k]-=weight*leading[i][k];
         }

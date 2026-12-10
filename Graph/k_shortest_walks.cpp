@@ -53,6 +53,7 @@ vector<__int128> k_shortest_walks(int n,const vector<tu>& edges,int source,int t
     while(!queue.empty()){
         auto [cost,v]=queue.top();queue.pop();
         if(cost!=dist[v])continue;
+        if(k==1&&v==source)return {cost};
         order.push_back(v);
         for(size_t i=offsets[v];i<offsets[v+1];++i){
             const auto [u,index,weight]=incoming[i];
@@ -65,7 +66,6 @@ vector<__int128> k_shortest_walks(int n,const vector<tu>& edges,int source,int t
     }
     if(dist[source]==unreachable)return {};
     vector<Distance> answer={dist[source]};
-    if(k==1)return answer;
     k_shortest_walks_detail::Heap heap;
     vector<int> best(n);
     for(int index=0;index<int(edges.size());++index){

@@ -34,6 +34,10 @@ class SparseAffineSegmentTree {
     Mint query(int v,ll l,ll r,ll a,ll b,Tag inherited)const{
         if(v==0)return inherited.b*Mint(min(r,b)-max(l,a));
         if(a<=l&&r<=b)return inherited.a*tree_[v].sum+inherited.b*Mint(r-l);
+        if(tree_[v].tag.a==Mint(0)){
+            const Mint value=inherited.a*tree_[v].tag.b+inherited.b;
+            return value*Mint(min(r,b)-max(l,a));
+        }
         const ll m=l+(r-l)/2;
         inherited=composition(inherited,tree_[v].tag);
         if(b<=m)return query(tree_[v].left,l,m,a,b,inherited);

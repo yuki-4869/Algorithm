@@ -41,7 +41,8 @@ public:
             return std::nullopt;
         }
 
-        T offset=op(op(relative_[u],w),inverse(relative_[v]));
+        T offset=(a==u?w:op(relative_[u],w));
+        if(b!=v)offset=op(offset,inverse(relative_[v]));
         if(parent_[a]>parent_[b]){
             std::swap(a,b);
             offset=inverse(offset);

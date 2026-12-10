@@ -48,6 +48,11 @@ namespace sparse_fps_detail {
     }
     template<class Field>
     vector<Field> power_unit(const vector<pair<int,Field>>& a,int n,Field exponent,Field constant){
+        if(a.size()==1){
+            vector<Field> result(n);
+            result[0]=constant;
+            return result;
+        }
         const auto inverse=integer_inverses<Field>(n);
         const Field scale=a.front().second.inv();
         vector<pair<int,Field>> terms(a.begin()+1,a.end());
@@ -89,6 +94,13 @@ vector<Field> sparse_fps_inv(const vector<pair<int,Field>>& input,int n){
     for(size_t j=1;j<a.size();++j)a[j].second*=-inverse;
     vector<Field> result(n);
     result[0]=inverse;
+    if(a.size()<=2){
+        if(a.size()==2){
+            const auto [degree,factor]=a[1];
+            for(ll i=degree;i<n;i+=degree)result[i]=factor*result[i-degree];
+        }
+        return result;
+    }
     for(int i=1;i<n;++i)result[i]=sparse_fps_detail::coefficient_sum(a,1,i,result);
     return result;
 }
@@ -98,6 +110,21 @@ vector<Field> sparse_fps_log(const vector<pair<int,Field>>& input,int n){
     auto a=sparse_fps_detail::normalize(input,n);
     if(!n)return {};
     if(a.empty()||a.front().first!=0||a.front().second!=Field(1))std::abort();
+    if(n>Field::mod())std::abort();
+    if(a.size()<=2){
+        vector<Field> result(n);
+        if(a.size()==2){
+            const auto [degree,value]=a[1];
+            const int terms=(n-1)/degree;
+            const auto inverse=sparse_fps_detail::integer_inverses<Field>(terms+1);
+            Field power=value;
+            for(int j=1;j<=terms;++j){
+                result[j*degree]=power*inverse[j];
+                power*=-value;
+            }
+        }
+        return result;
+    }
     const auto inverse=sparse_fps_detail::integer_inverses<Field>(n);
     vector<Field> derivative(n),result(n);
     for(size_t j=1;j<a.size();++j){
@@ -117,10 +144,20 @@ vector<Field> sparse_fps_exp(const vector<pair<int,Field>>& input,int n){
     auto a=sparse_fps_detail::normalize(input,n);
     if(!n)return {};
     if(!a.empty()&&a.front().first==0)std::abort();
-    const auto inverse=sparse_fps_detail::integer_inverses<Field>(n);
-    for(auto& [degree,value]:a)value*=Field(degree);
+    if(n>Field::mod())std::abort();
     vector<Field> result(n);
     result[0]=Field(1);
+    if(a.size()<=1){
+        if(!a.empty()){
+            const auto [degree,value]=a.front();
+            const int terms=(n-1)/degree;
+            const auto inverse=sparse_fps_detail::integer_inverses<Field>(terms+1);
+            for(int j=1;j<=terms;++j)result[j*degree]=result[(j-1)*degree]*value*inverse[j];
+        }
+        return result;
+    }
+    const auto inverse=sparse_fps_detail::integer_inverses<Field>(n);
+    for(auto& [degree,value]:a)value*=Field(degree);
     for(int i=1;i<n;++i)result[i]=sparse_fps_detail::coefficient_sum(a,0,i,result)*inverse[i];
     return result;
 }

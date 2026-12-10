@@ -68,7 +68,7 @@ public:
                 reserve(size_+1);
                 i=locate(key);
             }
-            slots_[i].emplace(key,T{});
+            slots_[i].emplace(std::piecewise_construct,std::forward_as_tuple(key),std::tuple<>{});
             ++size_;
         }
         return slots_[i]->second;

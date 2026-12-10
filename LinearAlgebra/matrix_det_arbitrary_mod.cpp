@@ -15,7 +15,28 @@ namespace matrix_det_arbitrary_mod_detail {
         ll answer=1;
         bool negative=false;
         for(int i=0;i<n;++i){
-            for(int j=i+1;j<n;++j)while(a[j][i]!=0){
+            int pivot=i;
+            while(pivot<n&&a[pivot][i]==0)++pivot;
+            if(pivot==n)return 0;
+            if(pivot!=i){
+                std::swap(a[i],a[pivot]);
+                negative=!negative;
+            }
+            ll divisor=modulus,remainder=a[i][i],previous=0,inverse=1;
+            while(remainder){
+                const ll quotient=divisor/remainder;
+                const ll next=divisor%remainder;
+                const ll coefficient=previous-quotient*inverse;
+                divisor=remainder;remainder=next;
+                previous=inverse;inverse=coefficient;
+            }
+            if(divisor==1){
+                if(previous<0)previous+=modulus;
+                for(int j=i+1;j<n;++j)if(a[j][i]!=0){
+                    const ll factor=multiply(a[j][i],previous);
+                    for(int k=i+1;k<n;++k)a[j][k]=subtract(a[j][k],factor,a[i][k]);
+                }
+            }else for(int j=i+1;j<n;++j)while(a[j][i]!=0){
                 const ll quotient=a[i][i]/a[j][i];
                 if(quotient)for(int k=i;k<n;++k){
                     a[i][k]=subtract(a[i][k],quotient,a[j][k]);
@@ -56,7 +77,7 @@ ll matrix_det_arbitrary_mod(vvl a,ll modulus){
 /*
 細かい注意点
 正方行列の行列式を[0,modulus)で返す。成分は任意のll、modulusは正で合成数も可。
-逆元を使わずユークリッドの互除法で消去する。0×0行列の行列式は1 mod modulus。
+ピボットが法と互いに素なら逆元で消去し、それ以外は互除法で消去する。0×0行列の行列式は1 mod modulus。
 法がuint32_tの範囲内なら、事前に求めた逆数で積の剰余を計算する。
 
 使える関数一覧

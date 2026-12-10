@@ -16,6 +16,13 @@ Field eulerian_circuit_count(int n,const vp& edges){
         id[v]=count++;
         for(int i=2;i<out_degree[v];++i)factor*=Field(i);
     }
+    if(static_cast<size_t>(count)==edges.size()){
+        vector<int> successor(count);
+        for(auto [u,v]:edges)successor[id[u]]=id[v];
+        int length=0,v=0;
+        do{v=successor[v];++length;}while(v!=0);
+        return Field(length==count);
+    }
     vp active;
     active.reserve(edges.size());
     for(auto [u,v]:edges)active.emplace_back(id[u],id[v]);

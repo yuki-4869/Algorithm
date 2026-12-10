@@ -4,6 +4,21 @@ int solve(const vector<unsigned>& adjacent){
     if(n<=1)return n;
     const unsigned limit=1u<<n;
     const unsigned full=limit-1;
+    unsigned colors[2]={0,0},uncolored=full;
+    bool bipartite=true,has_edge=false;
+    while(uncolored&&bipartite){
+        unsigned layer=uncolored&-uncolored;
+        for(int side=0;layer;side^=1){
+            colors[side]|=layer;
+            uncolored&=~layer;
+            unsigned neighbors=0;
+            for(unsigned bits=layer;bits;bits&=bits-1)neighbors|=adjacent[std::countr_zero(bits)];
+            has_edge|=neighbors!=0;
+            if(neighbors&colors[side]){bipartite=false;break;}
+            layer=neighbors&uncolored;
+        }
+    }
+    if(bipartite)return has_edge?2:1;
     for(bool complement:{false,true}){
         unsigned unseen=full;
         int combined=0;

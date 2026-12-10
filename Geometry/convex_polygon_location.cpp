@@ -7,8 +7,8 @@ class ConvexPolygonLocation {
         if(x<-bound||x>bound||y<-bound||y>bound)std::abort();
     }
     static LL cross(const pll& a,const pll& b,const pll& c){
-        return (LL(b.first)-a.first)*(LL(c.second)-a.second)
-             - (LL(b.second)-a.second)*(LL(c.first)-a.first);
+        return LL(b.first-a.first)*(c.second-a.second)
+             - LL(b.second-a.second)*(c.first-a.first);
     }
     static bool between(const pll& a,const pll& b,const pll& point){
         return min(a,b)<=point&&point<=max(a,b);
@@ -23,18 +23,25 @@ public:
         if(border.size()>1&&border.front()==border.back())border.pop_back();
         const size_t n=border.size();
         if(n<=1){
-            vertices_.assign(border.begin(),border.end());
+            vertices_=std::move(border);
             return;
         }
+        const pll first=border.front();
+        pll prev=border.back();
+        size_t kept=0;
         for(size_t i=0;i<n;++i){
-            const auto& prev=border[i==0?n-1:i-1];
-            const auto& next=border[i+1==n?0:i+1];
-            if(cross(prev,border[i],next)!=0)vertices_.push_back(border[i]);
+            const pll current=border[i];
+            const pll& next=i+1==n?first:border[i+1];
+            if(cross(prev,current,next)!=0)border[kept++]=current;
+            prev=current;
         }
-        if(vertices_.empty()){
+        if(kept==0){
             const auto [lo,hi]=minmax_element(border.begin(),border.end());
             vertices_={*lo,*hi};
         }else{
+            border.resize(kept);
+            if(kept<border.capacity()/2)vertices_.assign(border.begin(),border.end());
+            else vertices_=std::move(border);
             if(vertices_.size()<3)std::abort();
             if(cross(vertices_[0],vertices_[1],vertices_[2])<0)reverse(vertices_.begin(),vertices_.end());
         }
