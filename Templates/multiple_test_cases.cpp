@@ -9,7 +9,7 @@ template<class T=ll> auto vec2(ll n,ll m,std::type_identity_t<T> x=T()){return v
 template<class T=ll> auto vec4(ll a,ll b,ll c,ll d,std::type_identity_t<T> x=T()){return vector(a,vector(b,vector(c,vector<T>(d,x))));}
 template<class T> using rpq=priority_queue<T,vector<T>,greater<T>>;
 using inverse_priority_queue=rpq<ll>;
-const ll Inf=2147483647LL, Inf9=1000000000LL, inf=9223372036854775807LL, inf18=1000000000000000000LL, mod=998244353LL;
+const ll Inf=2147483647LL, Inf9=1000000000LL, inf=9223372036854775807LL, inf18=1000000000000000000LL, dijkstra_inf=3000000000000000000LL, mod=998244353LL;
 #define all(v) (v).begin(),(v).end()
 #define rall(v) (v).rbegin(),(v).rend()
 #define Re(n) for(ll i = 0; i<(ll)(n);i++)
@@ -99,12 +99,10 @@ vector<pair<char,ll>> run_length(const string& s){vector<pair<char,ll>> ret; for
 template<class T> ll argmin(const vector<T>& v){do { if (!(!v.empty())) std::abort(); } while (false); return min_element(all(v))-v.begin();}
 template<class T> ll argmax(const vector<T>& v){do { if (!(!v.empty())) std::abort(); } while (false); return max_element(all(v))-v.begin();}
 template<class T> bool in_vec(const vector<T>& v,const T& x){return binary_search(all(v),x);}
-
 bool even(ll x){return x%2==0;}
 bool odd(ll x){return x%2!=0;}
 ll grid_id(ll x,ll y,ll w){return x*w+y;}
 pll grid_xy(ll id,ll w){return {id/w,id%w};}
-
 ll gcd(ll a,ll b){if(b==0) return abs(a); return gcd(b,a%b);}
 ll lcm(ll a,ll b){return a/gcd(a,b)*b;}
 ll Exp(ll x,ll y){ll cnt=-1; while(x>0) x/=y,cnt++; return cnt;}
@@ -119,12 +117,14 @@ ll Random(ll l,ll r){uniform_int_distribution<ll> dist(l,r-1); return dist(rng);
 void YesNo(bool x){x?p_yes():p_no();}
 vl vl_n(ll n){vl ret(n); rep(i,n) ret[i]=i; return ret;}
 vl vl_N(ll n){vl ret(n); rep(i,n) ret[i]=i+1; return ret;}
-vl dijkstra(const graph& g,const vl& starts){ vl dist(g.size(),inf); queue<ll> q; for(ll s:starts) if(dist[s]==inf){dist[s]=0; q.push(s);} while(!q.empty()){ ll v=q.front(); q.pop(); for(ll to:g[v]) if(dist[to]==inf){dist[to]=dist[v]+1; q.push(to);} } return dist; }
-vl dijkstra(const graph& g,ll s){return dijkstra(g,vl{s});}
-vl dijkstra(const graph& g,initializer_list<ll> starts){return dijkstra(g,vl(starts));}
-vl dijkstra(const Graph& g,const vl& starts){ vl dist(g.size(),inf); rpq<pll> q; for(ll s:starts) if(dist[s]==inf){dist[s]=0; q.push({0,s});} while(!q.empty()){ auto [d,v]=q.top(); q.pop(); if(d!=dist[v]) continue; for(auto [to,w]:g[v]){ if(w>=inf-d) continue; ll nd=d+w; if(nd<dist[to]){dist[to]=nd; q.push({nd,to});} } } return dist; }
-vl dijkstra(const Graph& g,ll s){return dijkstra(g,vl{s});}
-vl dijkstra(const Graph& g,initializer_list<ll> starts){return dijkstra(g,vl(starts));}
+namespace dijkstra_detail{vl run(const auto& g,vl dist,vp heap){ rpq<pll> q(greater<pll>{},move(heap)); while(!q.empty()){auto [d,v]=q.top(); q.pop(); if(d!=dist[v]) continue; for(auto e:g[v]){ll to,nd; if constexpr(is_same_v<decltype(e),ll>){to=e; nd=d+1;}else{to=e.first; if(__builtin_add_overflow(d,e.second,&nd)) continue;} if(nd<dist[to]){dist[to]=nd; q.emplace(nd,to);}}} return dist; }}
+namespace dijkstra_detail{vl from_dist(const auto& g,vl dist){ if(dist.size()!=g.size()) std::abort(); vp heap; for(ll i=0;i<(ll)g.size();i++){if(dist[i]<dijkstra_inf) heap.emplace_back(dist[i],i); else dist[i]=dijkstra_inf;} return run(g,move(dist),move(heap)); }}
+vl dijkstra(const graph& g,const vl& starts){ vl dist(g.size(),dijkstra_inf),q; q.reserve(g.size()); for(ll s:starts) if(dist[s]==dijkstra_inf){dist[s]=0; q.push_back(s);} for(size_t i=0;i<q.size();i++){ll v=q[i]; for(ll to:g[v]) if(dist[to]==dijkstra_inf){dist[to]=dist[v]+1; q.push_back(to);}} return dist; }
+vl dijkstra(const graph& g,integral auto s){return dijkstra(g,vl{(ll)s});}
+vl dijkstra_dist(const graph& g,vl dist){return dijkstra_detail::from_dist(g,move(dist));}
+vl dijkstra(const Graph& g,const vl& starts){ vl dist(g.size(),dijkstra_inf); vp heap; heap.reserve(min(g.size(),starts.size())); for(ll s:starts) if(dist[s]==dijkstra_inf){dist[s]=0; heap.emplace_back(0,s);} return dijkstra_detail::run(g,move(dist),move(heap)); }
+vl dijkstra(const Graph& g,integral auto s){return dijkstra(g,vl{(ll)s});}
+vl dijkstra_dist(const Graph& g,vl dist){return dijkstra_detail::from_dist(g,move(dist));}
 const vl Pow2={1LL,2LL,4LL,8LL,16LL,32LL,64LL,128LL,256LL,512LL,1024LL,2048LL,4096LL,8192LL,16384LL,32768LL,65536LL,131072LL,262144LL,524288LL,1048576LL,2097152LL,4194304LL,8388608LL,16777216LL,33554432LL,67108864LL,134217728LL,268435456LL,536870912LL,1073741824LL,2147483648LL,4294967296LL,8589934592LL,17179869184LL,34359738368LL,68719476736LL,137438953472LL,274877906944LL,549755813888LL,1099511627776LL,2199023255552LL,4398046511104LL,8796093022208LL,17592186044416LL,35184372088832LL,70368744177664LL,140737488355328LL,281474976710656LL,562949953421312LL,1125899906842624LL,2251799813685248LL,4503599627370496LL,9007199254740992LL,18014398509481984LL,36028797018963968LL,72057594037927936LL,144115188075855872LL,288230376151711744LL,576460752303423488LL,1152921504606846976LL};
 
 vl dx={0,1,0,-1}, dy={1,0,-1,0};

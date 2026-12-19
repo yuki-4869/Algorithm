@@ -10,7 +10,7 @@ template<class T=ll> auto vec3(ll n,ll m,ll l,T x=T()){return vector(n,vector(m,
 template<class T=ll> auto vec4(ll a,ll b,ll c,ll d,T x=T()){return vector(a,vector(b,vector(c,vector<T>(d,x))));}
 template<class T> using rpq=priority_queue<T,vector<T>,greater<T>>;
 using inverse_priority_queue=rpq<ll>;
-const ll Inf=2147483647LL, Inf9=1000000000LL, inf=9223372036854775807LL, inf18=1000000000000000000LL, mod=998244353LL;
+const ll Inf=2147483647LL, Inf9=1000000000LL, inf=9223372036854775807LL, inf18=1000000000000000000LL, dijkstra_inf=3000000000000000000LL, mod=998244353LL;
 #define all(v) (v).begin(),(v).end()
 #define rall(v) (v).rbegin(),(v).rend()
 #define rep(i,n) for(ll i=0;i<(ll)(n);i++)
@@ -72,12 +72,10 @@ vector<pair<char,ll>> run_length(const string& s){vector<pair<char,ll>> ret; for
 template<class T> ll argmin(const vector<T>& v){do { if (!(!v.empty())) std::abort(); } while (false); return min_element(all(v))-v.begin();}
 template<class T> ll argmax(const vector<T>& v){do { if (!(!v.empty())) std::abort(); } while (false); return max_element(all(v))-v.begin();}
 template<class T> bool in_vec(const vector<T>& v,const T& x){return binary_search(all(v),x);}
-
 bool even(ll x){return x%2==0;}
 bool odd(ll x){return x%2!=0;}
 ll grid_id(ll x,ll y,ll w){return x*w+y;}
 pll grid_xy(ll id,ll w){return {id/w,id%w};}
-
 ll gcd(ll a,ll b){if(b==0) return abs(a); return gcd(b,a%b);}
 ll lcm(ll a,ll b){return a/gcd(a,b)*b;}
 ll Exp(ll x,ll y){ll cnt=-1; while(x>0) x/=y,cnt++; return cnt;}
@@ -93,12 +91,14 @@ void YesNo(bool x){x?p_yes():p_no();}
 vl vl_n(ll n){vl ret(n); rep(i,n) ret[i]=i; return ret;}
 vl vl_N(ll n){vl ret(n); rep(i,n) ret[i]=i+1; return ret;}
 
-vl dijkstra(const graph& g,const vl& starts){ vl dist(g.size(),inf); queue<ll> q; for(ll s:starts) if(dist[s]==inf){dist[s]=0; q.push(s);} while(!q.empty()){ ll v=q.front(); q.pop(); for(ll to:g[v]) if(dist[to]==inf){dist[to]=dist[v]+1; q.push(to);} } return dist; }
-vl dijkstra(const graph& g,ll s){return dijkstra(g,vl{s});}
-vl dijkstra(const graph& g,initializer_list<ll> starts){return dijkstra(g,vl(starts));}
-vl dijkstra(const Graph& g,const vl& starts){ vl dist(g.size(),inf); rpq<pll> q; for(ll s:starts) if(dist[s]==inf){dist[s]=0; q.push({0,s});} while(!q.empty()){ auto [d,v]=q.top(); q.pop(); if(d!=dist[v]) continue; for(auto [to,w]:g[v]){ if(w>=inf-d) continue; ll nd=d+w; if(nd<dist[to]){dist[to]=nd; q.push({nd,to});} } } return dist; }
-vl dijkstra(const Graph& g,ll s){return dijkstra(g,vl{s});}
-vl dijkstra(const Graph& g,initializer_list<ll> starts){return dijkstra(g,vl(starts));}
+namespace dijkstra_detail{vl run(const auto& g,vl dist,vp heap){ rpq<pll> q(greater<pll>{},move(heap)); while(!q.empty()){auto [d,v]=q.top(); q.pop(); if(d!=dist[v]) continue; for(auto e:g[v]){ll to,nd; if constexpr(is_same_v<decltype(e),ll>){to=e; nd=d+1;}else{to=e.first; if(__builtin_add_overflow(d,e.second,&nd)) continue;} if(nd<dist[to]){dist[to]=nd; q.emplace(nd,to);}}} return dist; }}
+namespace dijkstra_detail{vl from_dist(const auto& g,vl dist){ if(dist.size()!=g.size()) std::abort(); vp heap; for(ll i=0;i<(ll)g.size();i++){if(dist[i]<dijkstra_inf) heap.emplace_back(dist[i],i); else dist[i]=dijkstra_inf;} return run(g,move(dist),move(heap)); }}
+vl dijkstra(const graph& g,const vl& starts){ vl dist(g.size(),dijkstra_inf),q; q.reserve(g.size()); for(ll s:starts) if(dist[s]==dijkstra_inf){dist[s]=0; q.push_back(s);} for(size_t i=0;i<q.size();i++){ll v=q[i]; for(ll to:g[v]) if(dist[to]==dijkstra_inf){dist[to]=dist[v]+1; q.push_back(to);}} return dist; }
+vl dijkstra(const graph& g,integral auto s){return dijkstra(g,vl{(ll)s});}
+vl dijkstra_dist(const graph& g,vl dist){return dijkstra_detail::from_dist(g,move(dist));}
+vl dijkstra(const Graph& g,const vl& starts){ vl dist(g.size(),dijkstra_inf); vp heap; heap.reserve(min(g.size(),starts.size())); for(ll s:starts) if(dist[s]==dijkstra_inf){dist[s]=0; heap.emplace_back(0,s);} return dijkstra_detail::run(g,move(dist),move(heap)); }
+vl dijkstra(const Graph& g,integral auto s){return dijkstra(g,vl{(ll)s});}
+vl dijkstra_dist(const Graph& g,vl dist){return dijkstra_detail::from_dist(g,move(dist));}
 
 const vl Pow2={1LL,2LL,4LL,8LL,16LL,32LL,64LL,128LL,256LL,512LL,1024LL,2048LL,4096LL,8192LL,16384LL,32768LL,65536LL,131072LL,262144LL,524288LL,1048576LL,2097152LL,4194304LL,8388608LL,16777216LL,33554432LL,67108864LL,134217728LL,268435456LL,536870912LL,1073741824LL,2147483648LL,4294967296LL,8589934592LL,17179869184LL,34359738368LL,68719476736LL,137438953472LL,274877906944LL,549755813888LL,1099511627776LL,2199023255552LL,4398046511104LL,8796093022208LL,17592186044416LL,35184372088832LL,70368744177664LL,140737488355328LL,281474976710656LL,562949953421312LL,1125899906842624LL,2251799813685248LL,4503599627370496LL,9007199254740992LL,18014398509481984LL,36028797018963968LL,72057594037927936LL,144115188075855872LL,288230376151711744LL,576460752303423488LL,1152921504606846976LL};
 
@@ -141,8 +141,8 @@ modintのみのテンプレート用の基本テンプレート。bits/stdc++.h�
 整数演算の中間値は各型に収まること。vec_min/max/argmin/maxは非空、除算のbは非0。
 LB/UB/in_vecはsort済み、Randomはl<r、Expはx>0かつy>=2。
 階乗の前計算範囲は法998244353未満。nCr/nPrは引数が範囲外なら0。
-dijkstraは0-indexed、返り値はg.size()項、未到達はinf。Graphの辺は{行き先,非負重み}。
-dijkstraの正確な距離はinf未満。N=g.size()、M=登録辺数、K=始点リスト長。
+dijkstra / dijkstra_distは0-indexed。未到達と距離3×10^18以上はdijkstra_inf。Graphの辺は{行き先,非負重み}。
+distはg.size()項。dijkstra_inf以上は始点にしない。負の初期距離も可。N=g.size()、M=登録辺数、K=始点リスト長。
 前提違反を検出するチェックはメッセージなしで停止する。
 Pow2はvl型、2^0〜2^60の61項の前計算済み定数配列。
 ll/LL/mintなどの型別名と、graph/Graph、各マクロを定義する。
@@ -151,8 +151,10 @@ ACLのsegtree/lazy_segtreeを使う場合は対応ヘッダーを追加する。
 
 使える関数一覧
 Pow2[i];                                  // ll: 2^i、0<=i<=60 O(1)
-dijkstra(const graph& g,ll s / const vl& starts / initializer_list<ll> starts); // vl: 重み1の最短距離 O(N+M+K)
-dijkstra(const Graph& g,ll s / const vl& starts / initializer_list<ll> starts); // vl: 非負重みの最短距離 O(N+K+M log M)
+dijkstra(const graph& g,integral auto s / const vl& starts); // vl: 始点の距離0、重み1 O(N+M+K)
+dijkstra(const Graph& g,integral auto s / const vl& starts); // vl: 始点の距離0、非負重み O(K+(N+M) log(N+M+2))
+dijkstra_dist(const graph& g,vl dist);                       // vl: 初期距離から更新、重み1 O(M+N log(N+2))
+dijkstra_dist(const Graph& g,vl dist);                       // vl: 初期距離から更新、非負重み O((N+M) log(N+M+2))
 vec2(n,m,x), vec3(n,m,l,x), vec4(a,b,c,d,x); // 多次元vector生成 O(要素数)
 sz(v);                                     // ll: 要素数 O(1)
 chmin(a,b), chmax(a,b);                    // bool: 更新したか O(1)
@@ -208,9 +210,12 @@ factorial(10);
 auto combinations = nCr(5,2);                // 10
 p(LL(1)<<64);                             // 18446744073709551616
 graph g={{1},{2},{},{}};
-assert((dijkstra(g,0)==vl{0,1,2,inf}));
-assert((dijkstra(g,vl{0,2})==vl{0,1,0,inf}));
+assert((dijkstra(g,0)==vl{0,1,2,dijkstra_inf}));
+assert((dijkstra(g,vl{0,2})==vl{0,1,0,dijkstra_inf}));
 Graph wg={{{1,5},{2,20}},{{2,7}},{},{}};
-assert((dijkstra(wg,0)==vl{0,5,12,inf}));
-assert((dijkstra(wg,{0,2})==vl{0,5,0,inf}));
+assert((dijkstra(wg,0)==vl{0,5,12,dijkstra_inf}));
+assert((dijkstra(wg,vl{0,2})==vl{0,5,0,dijkstra_inf}));
+vl init={10,3,dijkstra_inf,dijkstra_inf};
+assert((dijkstra_dist(g,init)==vl{10,3,4,dijkstra_inf}));
+assert((dijkstra_dist(wg,init)==vl{10,3,10,dijkstra_inf}));
 */
